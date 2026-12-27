@@ -10,7 +10,7 @@
 
 | STT | Họ và tên | MSSV | Vai trò | Phương án số học & Mã nguồn phụ trách | Phần báo cáo & Sổ tay phụ trách |
 | :---: | :--- | :---: | :--- | :--- | :--- |
-| 1 | **Lê Hoài Hậu** | **24110158** | Thực hiện toàn bộ (100%) | Cả hai phương án **`REJ-ABC`** và **`ABC-OASIS` hai giai đoạn** (`src/oasis/`, `src/abc_si/`), hệ thống 10 bài toán chuẩn (`experiments/`), điểm vào `scripts/run_all.py`, cấu hình `config.yaml`, và bộ kiểm thử `tests/test_pipeline.py` | Toàn bộ 8 mục của Báo cáo (`report/NhomX_BaoCao.pdf`), dự đoán `report/du_doan.md`, sổ tay `NhomX_DoAn.ipynb`, và Slide thuyết trình |
+| 1 | **Lê Hoài Hậu** | **24110158** | Thực hiện toàn bộ (100%) | Cả hai phương án **`REJ-ABC`** và **`ABC-OASIS` hai giai đoạn** (`src/oasis/`, `src/abc_si/`), hệ thống 10 bài toán chuẩn (`experiments/`), điểm vào `scripts/run_all.py`, cấu hình `config.yaml`, và bộ kiểm thử `tests/test_pipeline.py` | Toàn bộ 8 mục của Báo cáo (`report/Nhom04_BaoCao.pdf`), dự đoán `report/du_doan.md`, sổ tay `Nhom04_DoAn.ipynb`, và Slide thuyết trình |
 
 *(Trường `phu_trach=Le_Hoai_Hau_24110158` trong cột `ghi_chu` của `results/ket_qua.csv` và mục `owners` trong `config.yaml` được đồng bộ trực tiếp với tuyên bố này.)*
 
