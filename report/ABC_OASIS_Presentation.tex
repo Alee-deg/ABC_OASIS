@@ -1,0 +1,618 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+\setsansfont{DejaVu Sans}[Scale=0.88]
+\setmainfont{DejaVu Serif}[Scale=0.88]
+\setmonofont{DejaVu Sans Mono}[Scale=0.82]
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs,array,multirow}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[most]{tcolorbox}
+
+% -------------------- THEME & COLORS --------------------
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+
+\definecolor{navy}{HTML}{1B4965}
+\definecolor{tealaccent}{HTML}{2A9D8F}
+\definecolor{forestgreen}{HTML}{2C6E49}
+\definecolor{crimson}{HTML}{C9184A}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{softblue}{HTML}{F0F6FA}
+\definecolor{softgreen}{HTML}{F2F9F5}
+\definecolor{softred}{HTML}{FDF2F5}
+\definecolor{darkgray}{HTML}{334155}
+
+\setbeamercolor{palette primary}{bg=navy,fg=white}
+\setbeamercolor{palette secondary}{bg=forestgreen,fg=white}
+\setbeamercolor{palette tertiary}{bg=navy,fg=white}
+\setbeamercolor{structure}{fg=navy}
+\setbeamercolor{frametitle}{bg=navy,fg=white}
+\setbeamercolor{title}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=navy,fg=white}
+\setbeamercolor{block body}{bg=softblue,fg=black}
+\setbeamercolor{block title example}{bg=forestgreen,fg=white}
+\setbeamercolor{block body example}{bg=softgreen,fg=black}
+\setbeamercolor{block title alerted}{bg=crimson,fg=white}
+\setbeamercolor{block body alerted}{bg=softred,fg=black}
+
+\setbeamerfont{frametitle}{size=\normalsize,series=\bfseries}
+\setbeamerfont{title}{size=\Large,series=\bfseries}
+\setbeamerfont{subtitle}{size=\small}
+
+% Clean compact footer
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.62\paperwidth,ht=2.4ex,dp=1ex,leftskip=1em]{author in head/foot}%
+      \usebeamerfont{author in head/foot}So sánh hiệu năng giữa \texttt{ABC\_Rejection} và \texttt{ABC\_OASIS}
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.26\paperwidth,ht=2.4ex,dp=1ex,center]{title in head/foot}%
+      \usebeamerfont{title in head/foot}Báo cáo Khoa học
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.12\paperwidth,ht=2.4ex,dp=1ex,rightskip=1em plus1fil]{date in head/foot}%
+      \hfill\insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+  \vskip0pt%
+}
+
+\newtcolorbox{keybox}[2][navy]{
+  colback=softblue,
+  colframe=#1,
+  fonttitle=\bfseries\footnotesize,
+  title={#2},
+  boxrule=0.6pt,
+  arc=2.5pt,
+  left=5pt, right=5pt, top=3pt, bottom=3pt
+}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Ind}{\mathbf{1}}
+
+\title[ABC\_Rejection vs. ABC\_OASIS]{So sánh hiệu năng giữa hai thuật toán\\ \texttt{ABC\_Rejection} và \texttt{ABC\_Oasis}}
+\subtitle{Suy luận Bayes Xấp xỉ (Approximate Bayesian Computation) kết hợp Học chủ động Nghịch ảnh Tập hợp}
+\date{Tháng 12 / 2026}
+
+\begin{document}
+
+% ====================================================================
+% SLIDE 1: TITLE
+% ====================================================================
+\begin{frame}[plain]
+  \vspace{0.5cm}
+  \titlepage
+  \vspace{-0.3cm}
+  \begin{center}
+    \footnotesize\color{darkgray}
+  \end{center}
+\end{frame}
+
+% ====================================================================
+% SLIDE 2: REAL-WORLD EXAMPLE
+% ====================================================================
+\begin{frame}{Bài toán thực tế}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \begin{block}{Tình huống thực tế: Thử nghiệm phác đồ điều trị mới}
+        \footnotesize
+        \begin{itemize}
+          \item Một bệnh viện thử nghiệm phác đồ mới trên $N = 20$ bệnh nhân độc lập.
+          \item \textbf{Dữ liệu quan sát ($x_{\mathrm{obs}}$):} ghi nhận $k = 13$ ca đáp ứng thành công.
+          \item \textbf{Tham số ẩn cần tìm:} $\theta \in [0, 1]$ — tỷ lệ khỏi bệnh thực sự của phác đồ trên quần thể.
+        \end{itemize}
+      \end{block}
+      \vspace{0.15cm}
+      \begin{alertblock}{Vì sao chỉ một con số $\hat{\theta} = 13/20 = 0.65$ là chưa đủ?}
+        \footnotesize
+        \begin{itemize}
+          \item Với cỡ mẫu nhỏ ($N=20$), kết quả chịu biến động ngẫu nhiên lớn: $\theta = 0.55$ hay $\theta = 0.75$ đều có thể sinh ra 13 ca thành công.
+          \item Ra quyết định y khoa cần biết \textbf{toàn bộ phân phối độ tin cậy} của $\theta$ (ví dụ: xác suất $\theta \ge 0.5$ là bao nhiêu?).
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+
+    \begin{column}{0.43\textwidth}
+      \begin{exampleblock}{Mở rộng ra các hệ thống phức tạp}
+        \footnotesize
+        Trong khoa học thực nghiệm, tham số ẩn $\theta$ xuất hiện ở khắp nơi:
+        \begin{itemize}
+          \item \textbf{Dịch tễ học (SIR):} tốc độ lây nhiễm $\beta$ và hồi phục $\gamma$ từ số ca mắc theo ngày.
+          \item \textbf{Sinh thái học (Lotka--Volterra):} tốc độ sinh trưởng \& săn mồi $(a, b)$ từ chuỗi quần thể nhiễu.
+          \item \textbf{Vật lý \& Tài chính:} tham số vi mô của bộ mô phỏng ngẫu nhiên (simulator) hộp đen.
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 3: PROBLEM FORMULATION (REVISED)
+% ====================================================================
+\begin{frame}{Bài toán cần giải quyết: Ước lượng phân phối hậu nghiệm}
+  \begin{keybox}{Phát biểu bài toán Suy luận Bayes Không cần Hàm hợp lý (Likelihood-Free Inference)}
+    \scriptsize
+    Cho tham số $\theta \in \Theta \subseteq \R^d$ có tiên nghiệm $p(\theta)$ và bộ mô phỏng $x = \mathcal{M}(\theta, u) \sim p(x \mid \theta)$. Khi quan sát $x_{\mathrm{obs}}$, cần tìm mẫu xấp xỉ phân phối hậu nghiệm $\{\theta^{(1)},\dots,\theta^{(M)}\} \stackrel{\text{xấp xỉ}}{\sim} p(\theta \mid x_{\mathrm{obs}}) \propto p(\theta)\,p(x_{\mathrm{obs}} \mid \theta)$ trong giới hạn $B$ lượt mô phỏng.
+  \end{keybox}
+
+  \vspace{0.05cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.51\textwidth}
+      \begin{alertblock}{1. Vì sao không viết được công thức $p(x_{\mathrm{obs}} \mid \theta)$?}
+        \scriptsize
+        \begin{itemize}
+          \item Quá trình sinh dữ liệu đi qua \textbf{biến ẩn / quỹ đạo ngẫu nhiên $z$ rất nhiều chiều} (trạng thái ẩn, va chạm, phản ứng ngẫu nhiên), nên hàm hợp lý là một tích phân biên:
+          \[
+            p(x_{\mathrm{obs}} \mid \theta) = \int p(x_{\mathrm{obs}}, z \mid \theta)\,dz.
+          \]
+          \item Tích phân này \textbf{không có dạng đóng} và bất khả tính số theo chiều $z$; ta chỉ có thể \textit{chạy xuôi} chương trình mô phỏng $\theta \mapsto x_{\mathrm{sim}}$ chứ không đảo ngược được mật độ.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+
+    \begin{column}{0.47\textwidth}
+      \begin{block}{2. Vì sao chi phí mỗi lượt mô phỏng lại đắt?}
+        \scriptsize
+        \begin{itemize}
+          \item Mỗi lượt gọi $\mathcal{M}(\theta, u)$ phải thực hiện một \textbf{bài toán số học nặng}: tích phân hệ ODE/PDE phi tuyến qua hàng nghìn bước thời gian $\Delta t$ nhỏ (RK4, bộ giải ẩn) hoặc mô phỏng hàng vạn sự kiện rời rạc.
+          \item Thời gian mỗi lượt từ hàng chục mili-giây đến nhiều phút $\Rightarrow$ \textbf{ngân sách $B$ bị giới hạn nghiêm ngặt}, cần tối đa hóa số mẫu hữu hiệu $M$ và tối thiểu hóa sai số phân phối.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 4: PRIOR VS POSTERIOR VISUALIZATION
+% ====================================================================
+\begin{frame}{Mô phỏng phân phối Tiên nghiệm và Hậu nghiệm của ví dụ}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.63\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/slide4_prior_posterior.png}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \footnotesize
+      \begin{block}{Ý nghĩa sự cập nhật Bayes}
+        \begin{itemize}
+          \item \textbf{Trước khi có dữ liệu:} Tiên nghiệm $\Unif(0,1)$ phẳng — mọi $\theta \in [0,1]$ đều khả dĩ như nhau.
+          \item \textbf{Sau khi thấy $k=13/20$:} Hậu nghiệm thật $\mathrm{Beta}(14, 8)$ dồn khối lượng quanh $0.65$, miền tin cậy $95\%$ thu hẹp về $[0.43,\, 0.82]$.
+          \item \textbf{Mô phỏng ABC (cột hồng):} Không cần công thức $\mathrm{Beta}$, chỉ giữ các $\theta$ mô phỏng ra đúng $13$ ca thành công đã tái tạo sát đường cong hậu nghiệm thật!
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 5: ABC_REJECTION
+% ====================================================================
+\begin{frame}{Thuật toán cơ sở: \texttt{ABC\_Rejection}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \begin{block}{Quy trình \texttt{ABC\_Rejection} (Ngân sách $B$, ngưỡng $\varepsilon \ge 0$)}
+        \footnotesize
+        Với mỗi lượt $i = 1, 2, \dots, B$:
+        \begin{enumerate}
+          \item \textbf{Lấy mẫu tiên nghiệm:} Rút ứng viên $\theta^{(i)} \sim p(\theta)$.
+          \item \textbf{Chạy mô phỏng:} Sinh dữ liệu giả lập $x^{(i)} \sim p(x \mid \theta^{(i)})$.
+          \item \textbf{Rút gọn \& Đo khoảng cách:} Tính thống kê tóm tắt $S(x^{(i)})$ và khoảng cách $d_i = \rho\big(S(x^{(i)}),\, S(x_{\mathrm{obs}})\big)$.
+          \item \textbf{Chấp nhận / Bác bỏ:} Giữ $\theta^{(i)}$ nếu $d_i \le \varepsilon$; ngược lại loại bỏ.
+        \end{enumerate}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.43\textwidth}
+      \begin{exampleblock}{Cơ sở toán học}
+        \footnotesize
+        Các mẫu được chấp nhận tuân theo chính xác phân phối hậu nghiệm xấp xỉ:
+        \[
+          p_\varepsilon(\theta \mid x_{\mathrm{obs}}) \propto p(\theta)\,\Prob\!\big(\rho(S(x), S(x_{\mathrm{obs}})) \le \varepsilon \mid \theta\big).
+        \]
+        Khi $S(\cdot)$ là thống kê đủ và $\varepsilon \to 0$:
+        \[
+          p_\varepsilon(\theta \mid x_{\mathrm{obs}}) \;\longrightarrow\; p(\theta \mid x_{\mathrm{obs}}).
+        \]
+      \end{exampleblock}
+      \vspace{0.1cm}
+      \footnotesize
+      $\Rightarrow$ Đơn giản, dễ song song hóa, không cần đạo hàm của simulator.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 6: OASIS ALGORITHM & INTUITIVE EXAMPLE
+% ====================================================================
+\begin{frame}{Thuật toán \texttt{OASIS} và Ví dụ minh họa trực quan}
+  \footnotesize
+  \textbf{Bài toán Nghịch ảnh Tập hợp (Set Inversion):} Cho hàm tiền định $F: \Omega \to \R$, tìm miền $P = \{\theta \in \Omega : F(\theta) \le \delta\}$.
+  \begin{itemize}
+    \item \textbf{Ý tưởng \texttt{OASIS} (Nguyen et al., 2021):} Thay vì lấy mẫu ngẫu nhiên khắp hộp $\Omega$, huấn luyện \textbf{SVM hạt nhân RBF} $\psi_n(\theta) = 0$ đạt sai số thực nghiệm $= 0$, rồi chọn điểm mới bằng cách rút ngẫu nhiên $\theta_0 \in \Omega$ và \textbf{chiếu thẳng lên biên hiện tại} qua tối ưu \texttt{SLSQP}:
+    $\;\theta_{n+1} = \arg\min_{\theta \in \Omega} \frac{1}{2}\|\theta - \theta_0\|_2^2 \;\;\text{s.t.}\;\; \psi_n(\theta) = 0.$
+  \end{itemize}
+  \vspace{-0.1cm}
+  \begin{center}
+    \includegraphics[width=0.79\linewidth]{figures/slide6_oasis_demo.png}
+  \end{center}
+  \vspace{-0.2cm}
+  \scriptsize\color{darkgray}
+  \textbf{Ví dụ:} Từ $22$ điểm khởi tạo (trái, biên đỏ còn lệch xa), chỉ cần thêm $58$ điểm chủ động bám biên (phải, chấm cam), đường SVM đỏ đã trùng khít biên thật $F(\theta) = \delta$.
+\end{frame}
+
+% ====================================================================
+% SLIDE 7: DEFECTS OF ABC_REJECTION & HOW ABC_OASIS WORKS
+% ====================================================================
+\begin{frame}{Khuyết điểm của \texttt{ABC\_Rejection} \& Cơ chế ghép nối \texttt{ABC\_OASIS}}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{Khuyết điểm lớn của \texttt{ABC\_Rejection}}
+        \footnotesize
+        \begin{itemize}
+          \item \textbf{Lấy mẫu mù toàn cục:} Bước 1 rút $\theta \sim p(\theta)$ trên toàn miền dù hậu nghiệm chỉ nằm ở một vùng rất nhỏ.
+          \item Khi siết $\varepsilon$ nhỏ hoặc chiều tăng, \textbf{$95\%\text{--}99\%$ lượt gọi simulator bị vứt bỏ} ở vùng chắc chắn xấu.
+        \end{itemize}
+      \end{alertblock}
+      \vspace{0.1cm}
+      \begin{block}{Vì sao đặt tên là \texttt{ABC\_OASIS}?}
+        \footnotesize
+        Kết hợp \textbf{\texttt{OASIS}} (học chủ động miền bao tham số hợp lệ bằng SVM) ở tiền xử lý với cơ chế lấy mẫu bác bỏ không chệch của \textbf{\texttt{ABC}} bên trong miền bao đó.
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.53\textwidth}
+      \begin{exampleblock}{Áp dụng \texttt{OASIS} vào bước nào của \texttt{ABC\_Rejection}?}
+        \scriptsize
+        Can thiệp vào \textbf{Bước 1 (lọc ứng viên $\theta$ trước khi gọi simulator)} qua \textbf{kiến trúc 2 giai đoạn}:
+        \begin{enumerate}
+          \item \textbf{Giai đoạn 1 — Học miền bao ($B_1$ sims):} Cố định $K$ vector nhiễu dùng chung (CRN) tạo hàm tiền định $F_K(\theta) = \frac{1}{K}\sum_{k=1}^K \rho(S(\mathcal{M}(\theta, u_k)), S(x_{\mathrm{obs}}))$. Dùng \texttt{OASIS} học miền $\widehat{P} = \{\theta : \psi_N(\theta) \ge 0\}$.
+          \item \textbf{Giai đoạn 2 — Lọc miễn phí \& Chạy ABC ($B - B_1$ sims):}
+          \begin{itemize}
+            \item Rút mẫu mới độc lập $\theta^{(j)} \sim p(\theta)$.
+            \item \textbf{Bộ lọc SVM (0 sim):} Nếu $\psi_N(\theta^{(j)}) < 0 \Rightarrow$ loại ngay!
+            \item Nếu $\psi_N(\theta^{(j)}) \ge 0 \Rightarrow$ chuyển sang \textbf{Bước 2--4 của \texttt{ABC\_Rejection}} (chạy 1 sim, nhận nếu $\rho \le \varepsilon$).
+          \end{itemize}
+        \end{enumerate}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 8: BENCHMARK SUITE PART 1 (GENERAL FORM -> SIMULATED PARAMS)
+% ====================================================================
+\begin{frame}{10 bài toán mô phỏng}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Nhóm 1: 1D Cơ sở \& Trạng thái ẩn ($d = 1$)}
+        \scriptsize
+        \begin{itemize}
+          \item \textbf{\texttt{P01\_Bernoulli\_Beta}:}
+          \textit{Tổng quát:} $\theta \sim \mathrm{Beta}(\alpha_0,\beta_0)$, $k \sim \mathrm{Binom}(N,\theta) \Rightarrow \mathrm{Beta}(\alpha_0{+}k, \beta_0{+}N{-}k)$.\\
+          \textit{Mô phỏng:} $\alpha_0=\beta_0=1$ ($\Unif(0,1)$), $N=20$.
+          \item \textbf{\texttt{P02\_Gaussian\_Mean}:}
+          \textit{Tổng quát:} $\mu \sim \Normal(\mu_0,\tau_0^2)$, $y_{1..n}\sim \Normal(\mu,\sigma^2)$, $S(y)=\bar{y}$ (hậu nghiệm chuẩn liên hợp).\\
+          \textit{Mô phỏng:} $\mu_0=0,\,\tau_0=2,\,\sigma=1,\,n=10$.
+          \item \textbf{\texttt{P09\_HMM}:}
+          \textit{Tổng quát:} Chuỗi Markov ẩn 2 trạng thái độ dài $T$, xác suất đổi $\theta\sim\Unif(0,1)$, đo đúng $c$; $S(x)=$ số lần đổi (không đủ).\\
+          \textit{Mô phỏng:} $T=20,\, c=0.8$ (Forward lưới $2{,}000$).
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.52\textwidth}
+      \begin{exampleblock}{Nhóm 2: 2D Phi tuyến, Đa đỉnh \& Động lực ($d = 2$)}
+        \scriptsize
+        \begin{itemize}
+          \item \textbf{\texttt{P03\_Gaussian\_Mean\_Var}:}
+          \textit{Tổng quát:} $\mu\sim\Unif(a_\mu,b_\mu),\,\sigma\sim\Unif(a_\sigma,b_\sigma),\, y_{1..n}\sim\Normal(\mu,\sigma^2)$.\\
+          \textit{Mô phỏng:} $[-3,3]\times[0.2,3],\, n=30$ (lưới $301\times 301$).
+          \item \textbf{\texttt{P06\_Gaussian\_Mixture}:}
+          \textit{Tổng quát:} $\theta\sim\Unif(a,b)^d$, $x\sim \pi\Normal(\theta,\sigma_1^2 I_d)+(1{-}\pi)\Normal(\theta,\sigma_2^2 I_d)$.\\
+          \textit{Mô phỏng:} $d=2,\,[-10,10]^2,\,\pi=0.5,\,\sigma_1=1,\,\sigma_2=0.1$.
+          \item \textbf{\texttt{P07\_Two\_Moons}:}
+          \textit{Tổng quát:} $x_1 = r\cos a + c_0 - |\theta_1{+}\theta_2|/\sqrt{2},\; x_2 = r\sin a + (-\theta_1{+}\theta_2)/\sqrt{2}$ trên $[-L,L]^2$ (2 nhánh lưỡi liềm).\\
+          \textit{Mô phỏng:} $L=1,\, r\sim\Normal(0.1,0.01^2),\, c_0=0.25$.
+          \item \textbf{\texttt{P14\_Lotka\_Volterra}:}
+          \textit{Tổng quát:} $\dot{x}=\alpha x-\beta xy,\;\dot{y}=\delta xy-\gamma y$ + nhiễu $\Normal(0,\sigma_{\mathrm{obs}}^2)$ tại $M$ mốc.\\
+          \textit{Mô phỏng:} $(a,b)\sim\Unif(0,3)^2,\,\beta=\gamma=1,\,M=8,\,\sigma_{\mathrm{obs}}=0.5$ (RK4, lưới $201^2$).
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 9: BENCHMARK SUITE PART 2 (GENERAL FORM -> SIMULATED PARAMS)
+% ====================================================================
+\begin{frame}{10 bài toán mô phỏng}
+  \begin{block}{Nhóm 3: Các bài toán cao chiều \texttt{sbibm} ($d = 5$ và $d = 10$)}
+    \scriptsize
+    \begin{itemize}
+      \item \textbf{\texttt{P04\_Gaussian\_Linear}:} \textit{Tổng quát:} $\theta \sim \Normal(m_0, \Sigma_0),\; x \mid \theta \sim \Normal(A\theta, \Sigma_x)$ trong $\R^d$ $\Rightarrow$ hậu nghiệm chuẩn đa biến.\\
+      \textit{Mô phỏng:} $d = 10,\, m_0 = \mathbf{0},\, A = I_{10},\, \Sigma_0 = \Sigma_x = 0.1 I_{10} \Rightarrow \Normal(x_{\mathrm{obs}}/2,\, 0.05 I_{10})$.
+      \item \textbf{\texttt{P05\_Gaussian\_Linear\_Uniform}:} \textit{Tổng quát:} $\theta \sim \Unif(a, b)^d,\; x \mid \theta \sim \Normal(\theta, \sigma_x^2 I_d)$ $\Rightarrow$ Gaussian cắt cụt từng tọa độ.\\
+      \textit{Mô phỏng:} $d = 10,\, [a, b] = [-1, 1],\, \sigma_x^2 = 0.1$ (lấy mẫu \texttt{TruncNorm} chính xác).
+      \item \textbf{\texttt{P10\_SLCP}:} \textit{Tổng quát:} $\theta \sim \Unif(-L, L)^5$, sinh $M$ điểm 2D $\Normal(m(\theta), \Sigma(\theta))$ với $m=(\theta_1,\theta_2),\, s_1=\theta_3^2,\, s_2=\theta_4^2,\, \rho=\tanh(\theta_5)$ (4 mode đối xứng). \textit{Mô phỏng:} $L = 3,\, M = 4$ ($x \in \R^8$, SIR $2\times 10^7$ mẫu).
+    \end{itemize}
+  \end{block}
+
+  \vspace{0.02cm}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.92\linewidth]{../experiments/Group2_2D_Nonlinear_Multimodal/P07_Two_Moons/Results/Figures/posterior_B10000.png}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.92\linewidth]{../experiments/Group4_Latent_Dynamical/P14_Lotka_Volterra/Results/Figures/posterior_B10000.png}
+    \end{column}
+  \end{columns}
+  \vspace{0.02cm}
+  \centering\scriptsize\color{darkgray}
+  Hậu nghiệm thực (chấm xám), biên SVM $\psi_N(\theta)=0$ (xanh lá) và mẫu tại $B=10{,}000$ trên \texttt{P07\_Two\_Moons} (trái) \& \texttt{P14\_Lotka\_Volterra} (phải).
+\end{frame}
+
+% ====================================================================
+% SLIDE 10: SIMULATION DATA & FAIR EVALUATION PROTOCOL
+% ====================================================================
+\begin{frame}{Số liệu mô phỏng \& Giao thức đánh giá công bằng}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Quy trình sinh số liệu \& phân bổ ngân sách}
+        \footnotesize
+        \begin{itemize}
+          \item \textbf{Dữ liệu quan sát:} Mỗi bài toán sinh độc lập $N_{\mathrm{obs}} = 5$ cặp $(\theta_{\mathrm{true}}, x_{\mathrm{obs}})$ từ mô hình thật; mỗi quan sát trích xuất $1{,}000$ mẫu hậu nghiệm thực làm chuẩn.
+          \item \textbf{Chuẩn hóa khoảng cách:} Chạy tiền trạm $50{,}000$ mẫu tiên nghiệm để tính độ lệch tuyệt đối trung vị (\texttt{MAD}):
+          \[
+            \rho(s, s_{\mathrm{obs}}) = \big\|(s - s_{\mathrm{obs}}) \oslash \mathrm{MAD}\big\|_2.
+          \]
+          \item \textbf{Cùng ngân sách $B$ \& cùng ngưỡng $\varepsilon$:} Thử tại $B \in \{1{,}000;\, 10{,}000\}$ lượt gọi simulator; $\varepsilon = \mathrm{Quantile}_{100/B}(\rho_{\mathrm{pilot}})$.
+          \item \textbf{Cấu hình \texttt{ABC\_OASIS}:} $K = 8$ mẫu CRN; Giai đoạn 1 dùng tối đa $\min(250, 0.4B/K)$ điểm ($400$ sims ở $B=10^3$; $2{,}000$ sims ở $B=10^4$), phần còn lại dành cho Giai đoạn 2.
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.45\textwidth}
+      \begin{exampleblock}{4 thước đo định lượng (Trung bình 5 quan sát)}
+        \footnotesize
+        \begin{enumerate}
+          \item \textbf{\texttt{C2ST} $\in [0.5, 1.0]$:} Độ chính xác phân lớp 2 mẫu (5-fold MLP) giữa mẫu ABC (qua KDE) và hậu nghiệm thực. \textbf{Càng gần $0.500$ càng tốt.}
+          \item \textbf{\texttt{Mean Err}:} Sai số kỳ vọng hậu nghiệm chuẩn hóa theo độ lệch chuẩn thực (\textbf{thấp hơn = tốt hơn}).
+          \item \textbf{\texttt{n\_acc}:} Số mẫu hậu nghiệm thực tế được chấp nhận (\textbf{cao hơn = phương sai nhỏ hơn}).
+          \item \textbf{\texttt{region\_mass} / \texttt{region\_frac}:} Độ phủ hậu nghiệm thực và tỷ lệ thể tích hộp của miền SVM.
+        \end{enumerate}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 11: RESULTS GROUP 1
+% ====================================================================
+\begin{frame}{Kết quả thực nghiệm Nhóm 1: Bài toán 1D Cơ sở \& Trạng thái ẩn}
+  \scriptsize
+  \centering
+  \setlength{\tabcolsep}{3.6pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}l r | c c | r r | c c | c c@{}}
+    \toprule
+    \textbf{Bài toán ($d=1$)} & $B$ & \textbf{REJ C2ST}$\downarrow$ & \textbf{OAS C2ST}$\downarrow$ & \textbf{REJ \texttt{n\_acc}}$\uparrow$ & \textbf{OAS \texttt{n\_acc}}$\uparrow$ & \textbf{REJ Err}$\downarrow$ & \textbf{OAS Err}$\downarrow$ & \textbf{Mass} & \textbf{Frac} \\
+    \midrule
+    \texttt{P01\_Bernoulli\_Beta} & 1,000 & \textbf{0.535} & 0.543 & 144 & \textbf{200} (1.39$\times$) & \textbf{0.066} & 0.155 & 0.961 & 0.413 \\
+    \texttt{P01\_Bernoulli\_Beta} & 10,000 & 0.511 & \textbf{0.508} & 469 & \textbf{927} (\textbf{1.98$\times$}) & \textbf{0.039} & 0.041 & 0.973 & 0.408 \\
+    \midrule
+    \texttt{P02\_Gaussian\_Mean} & 1,000 & \textbf{0.589} & 0.611 & 100 & \textbf{129} (1.29$\times$) & \textbf{0.324} & 0.425 & 1.000 & 0.596 \\
+    \texttt{P02\_Gaussian\_Mean} & 10,000 & 0.526 & \textbf{0.520} & 104 & \textbf{194} (\textbf{1.87$\times$}) & \textbf{0.066} & 0.068 & 1.000 & 0.561 \\
+    \midrule
+    \texttt{P09\_HMM} & 1,000 & \textbf{0.619} & 0.632 & \textbf{173} & 146 (0.85$\times$) & \textbf{0.591} & 0.599 & 0.891 & 0.595 \\
+    \texttt{P09\_HMM} & 10,000 & \textbf{0.620} & 0.637 & 898 & \textbf{967} (1.08$\times$) & 0.622 & \textbf{0.577} & 0.890 & 0.614 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.12cm}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \includegraphics[width=0.95\linewidth]{../experiments/Group1_1D_Analytical/P01_Bernoulli_Beta/Results/Figures/posterior_B10000.png}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Nhận xét Nhóm 1}
+        \scriptsize
+        \begin{itemize}
+          \item Tại $B=10{,}000$, \texttt{ABC\_OASIS} đạt \texttt{C2ST} gần lý tưởng ($0.508$ ở \texttt{P01}, $0.520$ ở \texttt{P02}) và tăng gần \textbf{gấp đôi số mẫu} (\texttt{n\_acc}).
+          \item Ở \texttt{P09\_HMM}, hậu nghiệm vốn trải rộng $>60\%$ miền $[0,1]$ nên lợi thế nén thể tích nhỏ; đồng thời cả hai thuật toán chạm trần $\text{C2ST} \approx 0.62$ do thống kê $S(x)$ không đủ.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 12: RESULTS GROUP 2
+% ====================================================================
+\begin{frame}{Kết quả thực nghiệm Nhóm 2: Bài toán 2D Phi tuyến, Đa đỉnh \& ODE}
+  \scriptsize
+  \centering
+  \setlength{\tabcolsep}{3.4pt}
+  \renewcommand{\arraystretch}{1.10}
+  \begin{tabular}{@{}l r | c c | r r | c c | c c@{}}
+    \toprule
+    \textbf{Bài toán ($d=2$)} & $B$ & \textbf{REJ C2ST}$\downarrow$ & \textbf{OAS C2ST}$\downarrow$ & \textbf{REJ \texttt{n\_acc}}$\uparrow$ & \textbf{OAS \texttt{n\_acc}}$\uparrow$ & \textbf{REJ Err}$\downarrow$ & \textbf{OAS Err}$\downarrow$ & \textbf{Mass} & \textbf{Frac} \\
+    \midrule
+    \texttt{P03\_Gaussian\_Mean\_Var} & 1,000 & 0.800 & \textbf{0.769} & 103 & \textbf{293} (2.85$\times$) & 0.531 & \textbf{0.433} & 0.974 & 0.212 \\
+    \texttt{P03\_Gaussian\_Mean\_Var} & 10,000 & 0.628 & \textbf{0.591} & 103 & \textbf{390} (\textbf{3.77$\times$}) & 0.094 & \textbf{0.092} & 0.976 & 0.202 \\
+    \midrule
+    \texttt{P06\_Gaussian\_Mixture} & 1,000 & 0.843 & \textbf{0.826} & 101 & \textbf{365} (3.62$\times$) & 0.778 & \textbf{0.677} & 0.992 & 0.175 \\
+    \texttt{P06\_Gaussian\_Mixture} & 10,000 & \textbf{0.732} & 0.740 & 97 & \textbf{520} (\textbf{5.36$\times$}) & \textbf{0.143} & 0.167 & 0.955 & 0.149 \\
+    \midrule
+    \texttt{P07\_Two\_Moons} & 1,000 & 0.932 & \textbf{0.917} & 95 & \textbf{223} (2.35$\times$) & \textbf{0.114} & 0.300 & 0.902 & 0.252 \\
+    \texttt{P07\_Two\_Moons} & 10,000 & 0.880 & \textbf{0.859} & 90 & \textbf{507} (\textbf{5.66$\times$}) & 0.105 & \textbf{0.056} & 0.998 & 0.151 \\
+    \midrule
+    \texttt{P14\_Lotka\_Volterra} & 1,000 & 0.920 & \textbf{0.899} & 95 & \textbf{349} (3.66$\times$) & 3.651 & \textbf{3.297} & 0.906 & 0.147 \\
+    \texttt{P14\_Lotka\_Volterra} & 10,000 & 0.826 & \textbf{0.801} & 86 & \textbf{571} (\textbf{6.62$\times$}) & 1.323 & \textbf{1.284} & 0.991 & 0.135 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.1cm}
+  \begin{exampleblock}{Nhận xét Nhóm 2 — Miền bài toán \texttt{ABC\_OASIS} vượt trội mạnh nhất}
+    \scriptsize
+    \begin{itemize}
+      \item Biên SVM loại bỏ miễn phí \textbf{$80\%\text{--}86.5\%$ diện tích hộp tiên nghiệm} (\texttt{Reg. Frac} $\approx 0.135\text{--}0.202$) mà vẫn giữ trọn \textbf{$95.5\%\text{--}99.8\%$ hậu nghiệm thực}.
+      \item Tại $B=10{,}000$, số mẫu hợp lệ tăng vọt từ \textbf{3.77$\times$ đến 6.62$\times$}, giúp cải thiện đồng thời cả \texttt{C2ST} lẫn \texttt{Mean Err} trên \texttt{P03}, \texttt{P07}, \texttt{P14}.
+    \end{itemize}
+  \end{exampleblock}
+\end{frame}
+
+% ====================================================================
+% SLIDE 13: RESULTS GROUP 3
+% ====================================================================
+\begin{frame}{Kết quả thực nghiệm Nhóm 3: Bài toán Cao chiều 5D--10D (\texttt{sbibm})}
+  \scriptsize
+  \centering
+  \setlength{\tabcolsep}{3.1pt}
+  \renewcommand{\arraystretch}{1.14}
+  \begin{tabular}{@{}l r | c c | r r | c c | c c@{}}
+    \toprule
+    \textbf{Bài toán (5D--10D)} & $B$ & \textbf{REJ C2ST}$\downarrow$ & \textbf{OAS C2ST}$\downarrow$ & \textbf{REJ \texttt{n\_acc}}$\uparrow$ & \textbf{OAS \texttt{n\_acc}}$\uparrow$ & \textbf{REJ Err}$\downarrow$ & \textbf{OAS Err}$\downarrow$ & \textbf{Mass} & \textbf{Frac} \\
+    \midrule
+    \texttt{P04\_Gaussian\_Linear} (10D) & 1,000 & \textbf{0.856} & 0.868 & \textbf{106} & 71 (0.67$\times$) & 0.558 & \textbf{0.540} & 0.995 & 0.857 \\
+    \texttt{P04\_Gaussian\_Linear} (10D) & 10,000 & \textbf{0.797} & 0.801 & \textbf{103} & 85 (0.83$\times$) & \textbf{0.369} & 0.371 & 0.995 & 0.895 \\
+    \midrule
+    \texttt{P05\_Gaussian\_Lin\_Unif} (10D) & 1,000 & 0.967 & \textbf{0.963} & 102 & \textbf{178} (1.75$\times$) & 1.337 & \textbf{1.235} & 1.000 & 0.299 \\
+    \texttt{P05\_Gaussian\_Lin\_Unif} (10D) & 10,000 & 0.917 & \textbf{0.908} & 94 & \textbf{260} (\textbf{2.75$\times$}) & 0.821 & \textbf{0.795} & 1.000 & 0.300 \\
+    \midrule
+    \texttt{P10\_SLCP} (5D, 4 mode) & 1,000 & \textbf{0.962} & 0.983 & 105 & \textbf{248} (2.36$\times$) & 1.078 & \textbf{0.811} & 0.102 & 0.103 \\
+    \texttt{P10\_SLCP} (5D, 4 mode) & 10,000 & \textbf{0.950} & 0.965 & 100 & \textbf{138} (1.39$\times$) & \textbf{0.807} & 0.980 & 0.141 & 0.160 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.12cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{exampleblock}{Khi nào cao chiều vẫn hiệu quả? (\texttt{P05})}
+        \scriptsize
+        Trên tiên nghiệm hộp đều $\Unif(-1,1)^{10}$ đơn đỉnh, \texttt{OASIS} cắt bỏ chính xác $70\%$ thể tích góc hộp (\texttt{Reg. Frac} $= 0.300$, \texttt{Reg. Mass} $= 1.000$), giúp tăng \textbf{2.75$\times$ số mẫu} và giảm cả \texttt{C2ST} lẫn \texttt{Mean Err}.
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{alertblock}{Hai giới hạn hình học ở chiều cao (\texttt{P04}, \texttt{P10})}
+        \scriptsize
+        \begin{itemize}
+          \item \textbf{\texttt{P04}:} Điểm LHS trong hộp 10D nằm ở góc xa nên ngưỡng $\delta$ bao gần hết tiên nghiệm Gaussian ở tâm (\texttt{Reg. Frac} $= 0.895$).
+          \item \textbf{\texttt{P10}:} Với 4 mode rời rạc trong $\R^5$, $250$ điểm bám biên chỉ phủ cục bộ $\sim 14\%$ khối lượng hậu nghiệm (\textit{Truncation Bias}).
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 14: PROS AND CONS COMPARISON
+% ====================================================================
+\begin{frame}{Ưu điểm và Khuyết điểm của hai thuật toán}
+  \footnotesize
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\texttt{ABC\_Rejection}}
+        \textbf{Ưu điểm:}
+        \begin{itemize}
+          \item Cài đặt cực kỳ đơn giản, dễ song song hóa $100\%$.
+          \item \textbf{Không bị thiên lệch cắt cụt miền:} mọi vùng có $p(\theta) > 0$ đều có cơ hội được lấy mẫu (ổn định trên bài nhiều mode rời rạc cao chiều như \texttt{P10}).
+          \item Chi phí tính toán phụ trợ bằng $0$ (nhanh về thời gian thực khi simulator siêu nhẹ).
+        \end{itemize}
+        \vspace{0.1cm}
+        \textbf{Khuyết điểm:}
+        \begin{itemize}
+          \item Tỷ lệ bác bỏ rất cao khi hậu nghiệm cô đặc ($\varepsilon$ nhỏ), số mẫu chấp nhận bị kẹt quanh $B \cdot q$.
+          \item Lãng phí phần lớn ngân sách vào vùng tham số vô ích $\Rightarrow$ rất tốn kém khi simulator chạy lâu.
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.49\textwidth}
+      \begin{exampleblock}{\texttt{ABC\_OASIS} (Hai giai đoạn)}
+        \textbf{Ưu điểm:}
+        \begin{itemize}
+          \item \textbf{Hiệu suất mẫu vượt trội ($2\times \to 6.6\times$):} lọc bỏ miễn phí $70\%\text{--}86\%$ miền tiên nghiệm vô ích bằng SVM trước khi gọi simulator.
+          \item Bảo toàn hình dạng hậu nghiệm phi tuyến phức tạp (lưỡi liềm \texttt{P07}, quỹ đạo ODE \texttt{P14}) nhờ tách rời Giai đoạn 1 và Giai đoạn 2.
+          \item Đặc biệt kinh tế khi \textbf{mỗi lượt gọi simulator đắt đỏ}.
+        \end{itemize}
+        \vspace{0.1cm}
+        \textbf{Khuyết điểm:}
+        \begin{itemize}
+          \item \textbf{Truncation Bias:} biên cứng $\psi_N(\theta) \ge 0$ làm mất vĩnh viễn mode/đuôi nếu Giai đoạn 1 bỏ sót.
+          \item Tốn thêm vài giây huấn luyện SVM + tối ưu \texttt{SLSQP}; giảm hiệu quả khi $d \ge 5$ có nhiều mode tách rời.
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 15: FUTURE DIRECTIONS
+% ====================================================================
+\begin{frame}{Các hướng phát triển cải thiện hiệu năng cho \texttt{ABC\_OASIS}}
+  \footnotesize
+  Từ các giới hạn thực nghiệm vừa phát hiện, có \textbf{4 hướng nâng cấp trực tiếp và chặt chẽ về mặt toán học}:
+
+  \vspace{0.12cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{1. Defensive Mixture Importance Sampling}
+        \scriptsize
+        Trộn phân phối đề xuất Giai đoạn 2 với tiên nghiệm toàn cục:
+        \[
+          q(\theta) = \lambda\,p(\theta \mid \theta \in \widehat{P}) + (1 - \lambda)\,p(\theta), \quad \lambda \in (0.8, 0.95)
+        \]
+        kèm trọng số $w(\theta) = p(\theta)/q(\theta) \le \frac{1}{1-\lambda}$ $\Rightarrow$ \textbf{triệt tiêu $100\%$ Truncation Bias} mà vẫn giữ tốc độ tăng mẫu $\approx \lambda G$.
+      \end{block}
+      \vspace{0.08cm}
+      \begin{block}{2. Nới biên cận dưới CRN \& Thăm dò toàn cục}
+        \scriptsize
+        Thay trung bình $F_K(\theta)$ bằng cận dưới thống kê $\bar{D}_K(\theta) - c\,\hat{\sigma}_K(\theta)$ để giữ phần đuôi, kết hợp tỷ lệ thăm dò \texttt{maximin} ($20\%$) giúp tìm đủ các mode rời rạc như \texttt{P10\_SLCP}.
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.49\textwidth}
+      \begin{exampleblock}{3. Học xác suất chấp nhận mềm $\hat{g}_\varepsilon(\theta)$}
+        \scriptsize
+        Chuyển từ học biên cứng $\Ind\{\psi_N(\theta) \ge 0\}$ sang học hàm xác suất mượt:
+        \[
+          \hat{g}_\varepsilon(\theta) \approx \Prob\big(\rho(S(x), S(x_{\mathrm{obs}})) \le \varepsilon \mid \theta\big) \in [\eta, 1].
+        \]
+        Đề xuất theo $q(\theta) \propto p(\theta)\hat{g}_\varepsilon(\theta)$ với trọng số $1/\hat{g}_\varepsilon(\theta)$ tiến tới \textbf{phân phối đề xuất tối ưu phương sai} $p_\varepsilon(\theta \mid x_{\mathrm{obs}})$.
+      \end{exampleblock}
+      \vspace{0.08cm}
+      \begin{exampleblock}{4. Mở rộng tuần tự nhiều vòng (Sequential ABC-OASIS)}
+        \scriptsize
+        Giảm dần dãy dung sai $\varepsilon_1 > \varepsilon_2 > \dots > \varepsilon_T$, co hẹp dần miền bao $\widehat{P}_1 \supset \widehat{P}_2 \supset \dots \supset \widehat{P}_T$ để vượt qua nút thắt thể tích ở không gian cao chiều ($d \ge 10$).
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ====================================================================
+% SLIDE 16: THANK YOU
+% ====================================================================
+\begin{frame}[plain]
+  \vspace{1.1cm}
+  \begin{center}
+    {\huge\bfseries\color{navy} Trân trọng cảm ơn!}\\[10pt]
+    {\large\color{darkgray} Cảm ơn Thầy/Cô và mọi người đã chú ý lắng nghe.}\\[18pt]
+  \end{center}
+\end{frame}
+
+\end{document}

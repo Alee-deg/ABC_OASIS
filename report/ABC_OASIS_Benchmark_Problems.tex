@@ -1,0 +1,343 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+\setmainfont{DejaVu Serif}[Scale=0.95]
+\setsansfont{DejaVu Sans}[Scale=0.92]
+\setmonofont{DejaVu Sans Mono}[Scale=0.86]
+
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs, array, tabularx, longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{1B4965}
+\definecolor{accent}{HTML}{2C6E49}
+\definecolor{softbg}{HTML}{F4F8FA}
+\definecolor{examplebg}{HTML}{F7FAF5}
+\definecolor{bordergray}{HTML}{CBD5E1}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=primary,
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlist[itemize]{nosep, leftmargin=1.5em, itemsep=2pt}
+
+\newtcolorbox{generalbox}[1]{
+    colback=softbg,
+    colframe=primary,
+    fonttitle=\bfseries\sffamily,
+    title={#1},
+    boxrule=0.7pt,
+    arc=3pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt,
+    breakable
+}
+
+\newtcolorbox{examplebox}[1]{
+    colback=examplebg,
+    colframe=accent,
+    fonttitle=\bfseries\sffamily\small,
+    title={#1},
+    boxrule=0.6pt,
+    arc=2.5pt,
+    left=8pt, right=8pt, top=5pt, bottom=5pt,
+    breakable
+}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\BetaDist}{\mathrm{Beta}}
+\newcommand{\Binom}{\mathrm{Binomial}}
+\newcommand{\Bern}{\mathrm{Bernoulli}}
+\newcommand{\Ind}{\mathbf{1}}
+
+\begin{document}
+
+% -------------------- TITLE --------------------
+\begin{center}
+    {\Large\bfseries\sffamily\color{primary}
+    HỆ THỐNG 10 BÀI TOÁN CHUẨN CHO THỰC NGHIỆM ĐỐI SÁNH\\[4pt]
+    ABC-REJECTION VÀ ABC-OASIS}\\[8pt]
+\end{center}
+\vspace{4pt}
+\hrule
+\vspace{10pt}
+
+\tableofcontents
+\vspace{10pt}
+
+% ====================================================================
+\section{Phát biểu Tổng quát Bài toán Suy luận Bayes Xấp xỉ và ABC-OASIS}
+% ====================================================================
+
+\begin{generalbox}{Bài toán Tổng quát (Likelihood-Free Bayesian Inference)}
+Cho không gian tham số $\Theta \subseteq \R^d$ với phân phối tiên nghiệm $p(\theta)$ và một bộ mô phỏng ngẫu nhiên (simulator) mô tả quá trình sinh dữ liệu $x \in \mathcal{X} \subseteq \R^m$ dưới dạng tái tham số hóa tách nhiễu:
+\[
+    x = \mathcal{M}(\theta, u), \qquad u \sim p_U(u),
+\]
+trong đó $u$ là vector nhiễu ngẫu nhiên độc lập với $\theta$, còn hàm hợp lý (likelihood) $p(x \mid \theta)$ có thể không biểu diễn được dưới dạng giải tích hoặc khó tính trực tiếp.
+
+Cho một mẫu dữ liệu quan sát $x_{\mathrm{obs}} \in \mathcal{X}$, mục tiêu là xấp xỉ phân phối hậu nghiệm thật:
+\[
+    p(\theta \mid x_{\mathrm{obs}}) = \frac{p(\theta)\,p(x_{\mathrm{obs}} \mid \theta)}{\int_{\Theta} p(\theta')\,p(x_{\mathrm{obs}} \mid \theta')\,d\theta'}.
+\]
+\end{generalbox}
+
+\subsection{Xấp xỉ Bayes không cần hàm hợp lý (ABC-Rejection)}
+Chọn ánh xạ thống kê tóm tắt $S : \mathcal{X} \to \R^q$, hàm khoảng cách $\rho : \R^q \times \R^q \to [0, +\infty)$, và ngưỡng dung sai $\varepsilon \ge 0$. Thuật toán \textbf{ABC-Rejection} (\texttt{REJ-ABC}) rút $\theta \sim p(\theta)$, sinh $x = \mathcal{M}(\theta, u)$, và chấp nhận $\theta$ nếu $\rho(S(x), S(x_{\mathrm{obs}})) \le \varepsilon$. Các mẫu được chấp nhận tuân theo hậu nghiệm xấp xỉ ABC:
+\[
+    p_\varepsilon(\theta \mid x_{\mathrm{obs}}) \propto p(\theta)\,\Prob_{u \sim p_U}\!\Big(\rho\big(S(\mathcal{M}(\theta, u)),\, S(x_{\mathrm{obs}})\big) \le \varepsilon\Big).
+\]
+
+\subsection{Quy đổi sang Nghịch ảnh Tập hợp hai giai đoạn (ABC-OASIS)}
+Để tăng tốc lấy mẫu trên miền hộp tìm kiếm $\Omega \subseteq \Theta$ mà vẫn tránh thiên lệch do các điểm học chủ động tập trung trên biên, thuật toán \textbf{ABC-OASIS} tách quy trình thành hai giai đoạn:
+\begin{enumerate}[label=\textbf{Giai đoạn \arabic*:}, leftmargin=6.2em]
+    \item \textbf{Học miền bao nghiệm (Set Inversion với CRN).} Cố định $K$ mẫu nhiễu dùng chung $\{u_1, \dots, u_K\} \stackrel{\text{i.i.d.}}{\sim} p_U$ (Common Random Numbers) để xây dựng hàm tiền định:
+    \[
+        F_K(\theta) = \frac{1}{K} \sum_{k=1}^{K} \rho\!\Big(S\big(\mathcal{M}(\theta, u_k)\big),\, S(x_{\mathrm{obs}})\Big), \qquad \theta \in \Omega.
+    \]
+    Với ngưỡng phân vị $\delta > 0$, dùng thuật toán học chủ động OASIS (SVM hạt nhân RBF + tối ưu SLSQP trên biên $\psi_N(\theta) = 0$) để xấp xỉ tập nghịch ảnh $P_\delta = \{\theta \in \Omega : F_K(\theta) \le \delta\}$ bằng miền bao $\widehat{P} = \{\theta \in \Omega : \psi_N(\theta) \ge 0\}$.
+    \item \textbf{Lấy mẫu hậu nghiệm độc lập trên $\widehat{P}$.} Rút hoàn toàn mới các ứng viên $\theta^{(j)} \sim p(\theta)$, lọc miễn phí qua bộ phân lớp SVM (chỉ giữ những điểm thỏa $\theta^{(j)} \in \widehat{P}$), rồi gọi simulator \textbf{một lần duy nhất} cho mỗi điểm sống sót và chấp nhận nếu $\rho(S(x^{(j)}), S(x_{\mathrm{obs}})) \le \varepsilon$.
+\end{enumerate}
+
+\begin{examplebox}{Cấu hình thực nghiệm dùng chung cho cả 10 bài toán mô phỏng}
+\begin{itemize}
+    \item \textbf{Hàm khoảng cách chuẩn hóa MAD}: $\rho(s, s_{\mathrm{obs}}) = \left\|\,(s - s_{\mathrm{obs}}) \oslash \mathrm{MAD}\,\right\|_2$, với $\mathrm{MAD} = 1.4826\,\mathrm{median}(|S - \mathrm{median}(S)|)$ ước lượng từ $N_{\mathrm{pilot}} = 50{,}000$ mẫu tiền trạm (không tính vào ngân sách).
+    \item \textbf{Ngân sách mô phỏng \& Ngưỡng dung sai}: $B \in \{1{,}000;\, 10{,}000\}$ lượt gọi simulator; ngưỡng $\varepsilon$ được cố định tại phân vị $q = 100/B$ của phân phối khoảng cách tiền trạm và dùng chung cho cả \texttt{REJ-ABC} lẫn \texttt{ABC-OASIS}.
+    \item \textbf{Tham số OASIS Giai đoạn 1}: $K = 8$ mẫu CRN/điểm; ngân sách tối đa Giai đoạn 1 là $\min(250,\, 0.4B/K)$ điểm (tức $50$ điểm / $400$ lượt ở $B=1{,}000$ và $250$ điểm / $2{,}000$ lượt ở $B=10{,}000$); số quan sát độc lập $N_{\mathrm{obs}} = 5$ với seed cố định.
+\end{itemize}
+\end{examplebox}
+
+% ====================================================================
+\section{Chi tiết 10 Bài toán: Dạng Tổng quát và Ví dụ Mô phỏng}
+% ====================================================================
+
+Mười bài toán chuẩn được phân chia thành \textbf{4 nhóm} dựa trên số chiều, hình học hậu nghiệm và đặc trưng mô hình sinh dữ liệu. Dưới đây, mỗi bài toán được trình bày theo cấu trúc: \textbf{(a) Phát biểu tổng quát} trước, theo sau là \textbf{(b) Ví dụ tham số được mô phỏng} (kèm một mẫu quan sát thực tế \texttt{obs = 0} tại $B = 10{,}000$).
+
+% --------------------------------------------------------------------
+\subsection{Nhóm I: Các bài toán 1D giải tích cơ sở (\texttt{Group1\_1D\_Analytical})}
+% --------------------------------------------------------------------
+
+\subsubsection*{Bài toán 1: Mô hình Bernoulli--Beta (\texttt{P01\_Bernoulli\_Beta})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Xét tham số xác suất thành công $\theta \in [0, 1]$ với tiên nghiệm liên hợp $\theta \sim \BetaDist(\alpha_0, \beta_0)$ ($\alpha_0, \beta_0 > 0$). Quan sát $N$ phép thử Bernoulli độc lập $y_1, \dots, y_N \stackrel{\text{i.i.d.}}{\sim} \Bern(\theta)$ thông qua thống kê đủ là tổng số lần thành công $k = \sum_{i=1}^{N} y_i \sim \Binom(N, \theta)$. Tái tham số hóa bằng nhiễu $u \sim \Unif(0, 1)^N$: $k = \sum_{i=1}^N \Ind\{u_i < \theta\}$. Hậu nghiệm chính xác có dạng giải tích:
+    \[
+        p(\theta \mid k) = \BetaDist(\alpha_0 + k,\; \beta_0 + N - k).
+    \]
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P01\_Bernoulli\_Beta}}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $\alpha_0 = 1,\; \beta_0 = 1$ (tức $\theta \sim \Unif(0, 1)$), số lần tung $N = 20$, $S(x) = k$, hộp $\Omega = [0, 1]$, $\text{region\_quantile} = 0.4$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: tham số thật $\theta_{\mathrm{true}} = 0.637$, ngưỡng dung sai $\varepsilon = 0$ (khớp chính xác số mặt ngửa $k_{\mathrm{sim}} = k_{\mathrm{obs}}$).
+\end{itemize}
+\end{examplebox}
+
+\subsubsection*{Bài toán 2: Ước lượng Kỳ vọng Gaussian 1D (\texttt{P02\_Gaussian\_Mean})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Tham số kỳ vọng $\mu \in \R$ có tiên nghiệm $\mu \sim \Normal(\mu_0, \tau_0^2)$. Sinh $n$ quan sát độc lập $y_i = \mu + \sigma u_i$ với $u_i \stackrel{\text{i.i.d.}}{\sim} \Normal(0, 1)$ và phương sai biết trước $\sigma^2 > 0$. Thống kê tóm tắt đủ là trung bình mẫu $S(y) = \bar{y} = \frac{1}{n}\sum_{i=1}^n y_i$. Hậu nghiệm chính xác là phân phối chuẩn:
+    \[
+        \mu \mid y \sim \Normal\!\left(\frac{\mu_0/\tau_0^2 + n\bar{y}/\sigma^2}{1/\tau_0^2 + n/\sigma^2},\; \frac{1}{1/\tau_0^2 + n/\sigma^2}\right).
+    \]
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P02\_Gaussian\_Mean}}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $\mu_0 = 0,\; \tau_0 = 2.0,\; \sigma = 1.0,\; n = 10$; tiên nghiệm không bị chặn, hộp OASIS $\Omega = [-3.5\tau_0, 3.5\tau_0] = [-7, 7]$, $\text{region\_quantile} = 0.3$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\mu_{\mathrm{true}} = 0.251$, $\varepsilon = 0.0127$.
+\end{itemize}
+\end{examplebox}
+
+% --------------------------------------------------------------------
+\subsection{Nhóm II: Bài toán 2D phi tuyến và đa đỉnh ({\small\texttt{Group2\_2D\_Nonlinear\_Multimodal}})}
+% --------------------------------------------------------------------
+
+\subsubsection*{Bài toán 3: Kỳ vọng và Độ lệch chuẩn Gaussian 2D (\texttt{P03\_Gaussian\_Mean\_Variance})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Bộ hai tham số $\theta = (\mu, \sigma)$ có tiên nghiệm độc lập $\mu \sim \Unif(a_\mu, b_\mu)$, $\sigma \sim \Unif(a_\sigma, b_\sigma)$ với $a_\sigma > 0$. Dữ liệu gồm $n$ mẫu độc lập $y_i = \mu + \sigma u_i$, $u_i \stackrel{\text{i.i.d.}}{\sim} \Normal(0, 1)$. Thống kê đủ $S(y) = (\bar{y}, \hat{s})$ với $\hat{s} = \sqrt{\frac{1}{n}\sum_{i=1}^n (y_i - \bar{y})^2}$. Hậu nghiệm chính xác trên $[a_\mu, b_\mu] \times [a_\sigma, b_\sigma]$ thỏa:
+    \[
+        \log p(\mu, \sigma \mid y) = -n\log\sigma - \frac{n\big(\hat{s}^2 + (\bar{y} - \mu)^2\big)}{2\sigma^2} + \mathrm{const}.
+    \]
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P03\_Gaussian\_Mean\_Variance}}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $[a_\mu, b_\mu] = [-3, 3]$, $[a_\sigma, b_\sigma] = [0.2, 3.0]$, cỡ mẫu $n = 30$, hộp $\Omega = [-3, 3] \times [0.2, 3.0]$, $\text{region\_quantile} = 0.2$. Hậu nghiệm tham chiếu tính trên lưới 2D $301 \times 301$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\theta_{\mathrm{true}} = (0.822,\, 0.955)$, $\varepsilon = 0.150$.
+\end{itemize}
+\end{examplebox}
+
+\subsubsection*{Bài toán 4: Hỗn hợp Gaussian hai thang độ (\texttt{P06\_Gaussian\_Mixture})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Tham số $\theta \in \R^d$ có tiên nghiệm đều $\theta \sim \Unif(a, b)^d$. Mô hình sinh dữ liệu là hỗn hợp hai thành phần chuẩn có chung tâm $\theta$ nhưng hai độ lệch chuẩn $\sigma_1 > \sigma_2 > 0$ với trọng số trộn $\pi \in (0, 1)$:
+    \[
+        x \mid \theta \sim \pi\,\Normal(\theta, \sigma_1^2 I_d) + (1 - \pi)\,\Normal(\theta, \sigma_2^2 I_d),
+    \]
+    tái tham số hóa bởi $u = (z, v)$ với $z \sim \Normal(0, I_d),\; v \sim \Unif(0, 1)$: $x = \theta + \big(\sigma_1 \Ind\{v < \pi\} + \sigma_2 \Ind\{v \ge \pi\}\big) z$. Hậu nghiệm chính xác là chính hỗn hợp này lấy tâm tại $x_{\mathrm{obs}}$ và cắt cụt trên $[a, b]^d$.
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P06\_Gaussian\_Mixture} (\texttt{sbibm})}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $d = 2$, $[a, b] = [-10, 10]$, $\pi = 0.5$, $\sigma_1 = 1.0$, $\sigma_2 = 0.1$ (phương sai $1.0$ và $0.01$), $S(x) = x \in \R^2$, $\text{region\_quantile} = 0.15$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\theta_{\mathrm{true}} = (2.739,\, -4.604)$, $\varepsilon = 0.158$.
+\end{itemize}
+\end{examplebox}
+
+\subsubsection*{Bài toán 5: Hai vầng trăng khuyết (\texttt{P07\_Two\_Moons})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Tham số $\theta = (\theta_1, \theta_2) \sim \Unif(-L, L)^2$. Rút nhiễu tọa độ cực độc lập $a \sim \Unif(-\pi/2, \pi/2)$ và $r \sim \Normal(r_0, \sigma_r^2)$ ($r_0 > 0$), dữ liệu $x = (x_1, x_2) \in \R^2$ được tạo bởi phép dịch hình lưỡi liềm có đối xứng gương theo đường $\theta_1 + \theta_2 = 0$:
+    \[
+        x_1 = r\cos a + c_0 - \frac{|\theta_1 + \theta_2|}{\sqrt{2}}, \qquad
+        x_2 = r\sin a + \frac{-\theta_1 + \theta_2}{\sqrt{2}}.
+    \]
+    Do phép lấy trị tuyệt đối $|\theta_1 + \theta_2|$, hậu nghiệm chính xác có cấu trúc cục bộ hình lưỡi liềm và cấu trúc toàn cục gồm \textbf{2 mode đối xứng}, lấy mẫu chính xác bằng cách đảo ngược ánh xạ trực giao từng nhánh (Jacobian bằng $1$) và loại điểm ngoài $[-L, L]^2$.
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P07\_Two\_Moons} (\texttt{sbibm})}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $L = 1.0$ (hộp $\Omega = [-1, 1]^2$), $r_0 = 0.1$, $\sigma_r = 0.01$, độ dịch $c_0 = 0.25$, $S(x) = x \in \R^2$, $\text{region\_quantile} = 0.15$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\theta_{\mathrm{true}} = (0.274,\, -0.460)$, $\varepsilon = 0.165$.
+\end{itemize}
+\end{examplebox}
+
+% --------------------------------------------------------------------
+\subsection{Nhóm III: Các bài toán cao chiều \texttt{sbibm} 5D--10D ({\small\texttt{Group3\_HighDim\_SBIBM}})}
+% --------------------------------------------------------------------
+
+\subsubsection*{Bài toán 6: Mô hình Gaussian Tuyến tính đa chiều (\texttt{P04\_Gaussian\_Linear})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Tham số $\theta \in \R^d$ có tiên nghiệm Gaussian $\theta \sim \Normal(m_0, \Sigma_0)$ và dữ liệu tuyến tính cộng nhiễu Gaussian $x \mid \theta \sim \Normal(A\theta, \Sigma_x)$ ($x = A\theta + \Sigma_x^{1/2} u,\; u \sim \Normal(0, I_d)$). Hậu nghiệm chính xác là Gaussian đa biến:
+    \[
+        \theta \mid x_{\mathrm{obs}} \sim \Normal(\mu_{\mathrm{post}}, \Sigma_{\mathrm{post}}), \quad
+        \Sigma_{\mathrm{post}} = (\Sigma_0^{-1} + A^\top \Sigma_x^{-1} A)^{-1}, \quad
+        \mu_{\mathrm{post}} = \Sigma_{\mathrm{post}}(\Sigma_0^{-1} m_0 + A^\top \Sigma_x^{-1} x_{\mathrm{obs}}).
+    \]
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P04\_Gaussian\_Linear} (\texttt{sbibm})}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $d = 10$, $m_0 = \mathbf{0}$, $A = I_{10}$, $\Sigma_0 = \Sigma_x = 0.1\,I_{10} \implies \theta \mid x_{\mathrm{obs}} \sim \Normal(x_{\mathrm{obs}}/2,\, 0.05\,I_{10})$. Tiên nghiệm không bị chặn, hộp OASIS $\Omega = [-3.5\sqrt{0.1},\, 3.5\sqrt{0.1}]^{10} \approx [-1.107, 1.107]^{10}$, $\text{region\_quantile} = 0.3$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\varepsilon = 1.914$, với
+    \[
+        \theta_{\mathrm{true}} = (0.040,\,-0.042,\,0.203,\,0.033,\,-0.169,\,0.114,\,0.412,\,0.299,\,-0.223,\,-0.400).
+    \]
+\end{itemize}
+\end{examplebox}
+
+\subsubsection*{Bài toán 7: Gaussian Tuyến tính trên miền bị chặn ({\small\texttt{P05\_Gaussian\_Linear\_Uniform}})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Tham số $\theta \in \R^d$ có tiên nghiệm đều bị chặn trên siêu lập phương $\theta \sim \Unif(a, b)^d$, mô hình sinh dữ liệu $x \mid \theta \sim \Normal(\theta, \sigma_x^2 I_d)$. Hậu nghiệm chính xác là phân phối chuẩn đa biến $\Normal(x_{\mathrm{obs}}, \sigma_x^2 I_d)$ bị cắt cụt độc lập trên từng tọa độ trong đoạn $[a, b]$:
+    \[
+        p(\theta \mid x_{\mathrm{obs}}) = \prod_{j=1}^{d} \mathrm{TruncNormal}\big(\theta_j;\; x_{\mathrm{obs}, j},\, \sigma_x^2,\, [a, b]\big).
+    \]
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P05\_Gaussian\_Linear\_Uniform} (\texttt{sbibm})}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $d = 10$, $[a, b] = [-1, 1]$ (hộp $\Omega = [-1, 1]^{10}$), $\sigma_x^2 = 0.1$, $S(x) = x \in \R^{10}$, $\text{region\_quantile} = 0.3$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\varepsilon = 2.443$, với
+    \[
+        \theta_{\mathrm{true}} = (0.274,\,-0.460,\,-0.918,\,-0.967,\,0.627,\,0.826,\,0.213,\,0.459,\,0.087,\,0.870).
+    \]
+\end{itemize}
+\end{examplebox}
+
+\subsubsection*{Bài toán 8: Hợp lý đơn giản, Hậu nghiệm phức tạp — SLCP (\texttt{P10\_SLCP})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Tham số 5 chiều $\theta = (\theta_1, \theta_2, \theta_3, \theta_4, \theta_5) \sim \Unif(-L, L)^5$. Sinh $M$ điểm 2D độc lập $z^{(1)}, \dots, z^{(M)} \stackrel{\text{i.i.d.}}{\sim} \Normal(m(\theta), \Sigma(\theta))$ (ghép lại thành vector $x \in \R^{2M}$), trong đó:
+    \[
+        m(\theta) = \begin{pmatrix} \theta_1 \\ \theta_2 \end{pmatrix}, \qquad
+        \Sigma(\theta) = \begin{pmatrix} s_1^2 & \rho s_1 s_2 \\ \rho s_1 s_2 & s_2^2 \end{pmatrix}, \qquad
+        s_1 = \theta_3^2,\quad s_2 = \theta_4^2,\quad \rho = \tanh(\theta_5).
+    \]
+    Vì likelihood chỉ phụ thuộc vào $\theta_3^2$ và $\theta_4^2$ nên bất biến khi đổi dấu $(\pm\theta_3, \pm\theta_4)$, sinh ra \textbf{4 mode đối xứng phi tuyến} trong $\R^5$.
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P10\_SLCP} (\texttt{sbibm})}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $d = 5$, $L = 3.0$ (hộp $\Omega = [-3, 3]^5$), $M = 4$ điểm 2D ($x = S(x) \in \R^8$), $\text{region\_quantile} = 0.15$. Hậu nghiệm tham chiếu sinh bằng SIR trên $2 \times 10^7$ lần đánh giá likelihood.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\theta_{\mathrm{true}} = (0.822,\, -1.381,\, -2.754,\, -2.901,\, 1.880)$, $\varepsilon = 4.950$.
+\end{itemize}
+\end{examplebox}
+
+% --------------------------------------------------------------------
+\subsection{Nhóm IV: Trạng thái ẩn và Hệ động lực học ({\small\texttt{Group4\_Latent\_Dynamical}})}
+% --------------------------------------------------------------------
+
+\subsubsection*{Bài toán 9: Mô hình Markov Ẩn lưỡng ổn định (\texttt{P09\_HMM})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Xét chuỗi Markov ẩn $s_1, \dots, s_T \in \{0, 1\}$ độ dài $T$ với phân phối đầu $\Prob(s_1 = 1) = \pi_0$ và xác suất chuyển trạng thái đối xứng $\Prob(s_t \ne s_{t-1} \mid s_{t-1}) = \theta$, tiên nghiệm $\theta \sim \Unif(0, 1)$. Tại mỗi bước $t$, ta chỉ quan sát trạng thái có nhiễu đo nhị phân $x_t \in \{0, 1\}$ với xác suất đo đúng $\Prob(x_t = s_t \mid s_t) = c \in (0.5, 1]$. Thống kê tóm tắt là tổng số lần đổi trạng thái quan sát (không phải thống kê đủ):
+    \[
+        S(x) = \sum_{t=2}^{T} \Ind\{x_t \ne x_{t-1}\}.
+    \]
+    Hậu nghiệm chính xác $p(\theta \mid x_{\mathrm{obs}})$ được tính bằng thuật toán tiến (Forward algorithm) trên toàn chuỗi $x_{\mathrm{obs}}$.
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P09\_HMM} (Sunnåker et al., 2013)}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: $T = 20$, $\pi_0 = 0.5$, độ chính xác đo $c = 0.8$ (nhiễu đo $20\%$), hộp $\Omega = [0, 1]$, $\text{region\_quantile} = 0.6$. Hậu nghiệm chính xác đánh giá bằng thuật toán Forward trên lưới $2{,}000$ điểm.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\theta_{\mathrm{true}} = 0.637$, $\varepsilon = 0$ (khớp chính xác số lần đổi trạng thái).
+\end{itemize}
+\end{examplebox}
+
+\subsubsection*{Bài toán 10: Hệ động lực Săn mồi -- Con mồi Lotka--Volterra (\texttt{P14\_Lotka\_Volterra})}
+\begin{itemize}
+    \item \textbf{Dạng tổng quát:} Quần thể con mồi $x(t)$ và thú săn mồi $y(t)$ biến thiên theo hệ phương trình vi phân thường phi tuyến với bộ tham số tốc độ $(\alpha, \beta, \delta, \gamma) > 0$ và điều kiện đầu $(x(0), y(0)) = (x_0, y_0)$:
+    \[
+        \frac{dx}{dt} = \alpha x - \beta x y, \qquad
+        \frac{dy}{dt} = \delta x y - \gamma y.
+    \]
+    Quan sát quỹ đạo tại $M$ mốc thời gian $0 < t_1 < \dots < t_M$ dưới nhiễu cộng Gaussian độc lập:
+    \[
+        \tilde{x}_k = x(t_k) + \sigma_{\mathrm{obs}}\,u_{k,1}, \qquad
+        \tilde{y}_k = y(t_k) + \sigma_{\mathrm{obs}}\,u_{k,2}, \qquad
+        u_{k,j} \stackrel{\text{i.i.d.}}{\sim} \Normal(0, 1),
+    \]
+    tạo vector dữ liệu quan sát $x_{\mathrm{obs}} = (\tilde{x}_1, \dots, \tilde{x}_M, \tilde{y}_1, \dots, \tilde{y}_M) \in \R^{2M}$.
+\end{itemize}
+\begin{examplebox}{Ví dụ mô phỏng thực tế — \texttt{P14\_Lotka\_Volterra} (Toni et al., 2009)}
+\begin{itemize}
+    \item \textbf{Tham số cấu hình}: Rút gọn còn $d = 2$ tham số cần suy luận $\theta = (a, b) = (\alpha, \delta) \sim \Unif(0, 3)^2$, cố định $\beta = 1,\; \gamma = 1$, điều kiện đầu $(x_0, y_0) = (1.0,\, 0.5)$. Tích phân hệ ODE bằng Runge--Kutta bậc 4 (RK4) với bước $\Delta t = 0.01$.
+    \item \textbf{Lưới thời gian \& nhiễu}: $M = 8$ mốc $t \in \{1.1,\, 2.4,\, 3.9,\, 5.7,\, 7.5,\, 9.6,\, 11.9,\, 14.5\}$ ($S(x) = x \in \R^{16}$), $\sigma_{\mathrm{obs}} = 0.5$; chỉ nhận quan sát không bùng nổ ($\max |tr| < 30$). Hộp $\Omega = [0, 3]^2$, $\text{region\_quantile} = 0.15$; hậu nghiệm chính xác trên lưới $201 \times 201$.
+    \item \textbf{Mẫu thực nghiệm (\texttt{obs = 0}, $B = 10{,}000$)}: $\theta_{\mathrm{true}} = (a, b) = (1.911,\, 0.809)$, $\varepsilon = 3.262$.
+\end{itemize}
+\end{examplebox}
+
+% ====================================================================
+\section{Bảng Tổng hợp Cấu hình 10 Bài toán Mô phỏng}
+% ====================================================================
+
+\renewcommand{\arraystretch}{1.24}
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l c l c l c l@{}}
+\toprule
+\textbf{Mã bài toán} & $d$ & \textbf{Tiên nghiệm $p(\theta)$} & $\dim S$ & \textbf{Hộp OASIS $\Omega$} & $q_{\mathrm{reg}}$ & \textbf{Đặc điểm hậu nghiệm} \\
+\midrule
+\texttt{P01\_Bernoulli\_Beta} & 1 & $\Unif(0,1)$ & 1 & $[0, 1]$ & 0.40 & Beta giải tích, rời rạc \\
+\texttt{P02\_Gaussian\_Mean} & 1 & $\Normal(0, 2^2)$ & 1 & $[-7, 7]$ & 0.30 & Gaussian 1D liên hợp \\
+\midrule
+\texttt{P03\_Gaussian\_Mean\_Var} & 2 & $\Unif(-3,3)\times\Unif(0.2,3)$ & 2 & $[-3,3]\times[0.2,3]$ & 0.20 & Phụ thuộc hình phễu \\
+\texttt{P06\_Gaussian\_Mixture} & 2 & $\Unif(-10,10)^2$ & 2 & $[-10, 10]^2$ & 0.15 & 2 thang độ ($\sigma=1, 0.1$) \\
+\texttt{P07\_Two\_Moons} & 2 & $\Unif(-1,1)^2$ & 2 & $[-1, 1]^2$ & 0.15 & 2 mode hình lưỡi liềm \\
+\midrule
+\texttt{P04\_Gaussian\_Linear} & 10 & $\Normal(0, 0.1 I_{10})$ & 10 & $[-1.11, 1.11]^{10}$ & 0.30 & Gaussian 10D không chặn \\
+\texttt{P05\_Gaussian\_Lin\_Unif} & 10 & $\Unif(-1,1)^{10}$ & 10 & $[-1, 1]^{10}$ & 0.30 & Gaussian 10D cắt cụt \\
+\texttt{P10\_SLCP} & 5 & $\Unif(-3,3)^5$ & 8 & $[-3, 3]^5$ & 0.15 & 4 mode đối xứng 5D \\
+\midrule
+\texttt{P09\_HMM} & 1 & $\Unif(0,1)$ & 1 & $[0, 1]$ & 0.60 & Trạng thái ẩn, $S(x)$ không đủ \\
+\texttt{P14\_Lotka\_Volterra} & 2 & $\Unif(0,3)^2$ & 16 & $[0, 3]^2$ & 0.15 & Hệ ODE phi tuyến (RK4) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

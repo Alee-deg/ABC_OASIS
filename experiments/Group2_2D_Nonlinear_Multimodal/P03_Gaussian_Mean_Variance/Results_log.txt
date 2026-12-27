@@ -1,0 +1,10 @@
+ budget method        C2ST  mean_err   n_acc  time_s region_mass
+    500 ABC-OASIS    0.764     1.092     231    0.08       0.996
+    500 REJ-ABC      0.793     1.369     101    0.00         nan
+   1000 ABC-OASIS    0.668     0.574     259    0.28       0.999
+   1000 REJ-ABC      0.695     0.643      96    0.00         nan
+   3000 ABC-OASIS    0.608     0.313     263    3.16       0.864
+   3000 REJ-ABC      0.603     0.262      94    0.00         nan
+  10000 ABC-OASIS    0.587     0.222     388    3.73       0.812
+  10000 REJ-ABC      0.560     0.111      98    0.01         nan
+Elapsed: 85.00s

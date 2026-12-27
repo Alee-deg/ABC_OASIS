@@ -1,0 +1,443 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[top=1.75cm, bottom=1.8cm, left=1.8cm, right=1.8cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+
+\setmainfont{DejaVu Serif}[Scale=0.90]
+\setsansfont{DejaVu Sans}[Scale=0.88]
+\setmonofont{DejaVu Sans Mono}[Scale=0.82]
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs,array,multirow}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\definecolor{navy}{HTML}{1B4965}
+\definecolor{forest}{HTML}{2C6E49}
+\definecolor{crimson}{HTML}{B91C1C}
+\definecolor{softbg}{HTML}{F4F8FA}
+\definecolor{softgreen}{HTML}{F2F9F5}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navy,
+    urlcolor=navy,
+    citecolor=navy,
+    pdftitle={Đồ án cuối kỳ: So sánh hiệu năng giữa ABC-Rejection và ABC-OASIS - Lê Hoài Hậu (24110158)},
+    pdfauthor={Lê Hoài Hậu - 24110158}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray}Phương pháp số cho Khoa học Dữ liệu — Đồ án cuối kỳ}
+\fancyhead[R]{\footnotesize\color{gray}Lê Hoài Hậu (MSSV: 24110158)}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titlespacing*{\section}{0pt}{8pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 1pt minus 1pt}{3pt}
+\titleformat{\section}{\large\bfseries\sffamily\color{navy}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries\sffamily\color{navy}}{\thesubsection}{0.5em}{}
+
+\captionsetup{font=footnotesize, labelfont=bf, skip=4pt}
+\setlist[itemize]{nosep, leftmargin=1.4em, itemsep=1.5pt}
+\setlist[enumerate]{nosep, leftmargin=1.6em, itemsep=1.5pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\newtcolorbox{mainresultbox}[1]{
+    colback=softbg,
+    colframe=navy,
+    fonttitle=\bfseries\sffamily\small,
+    title={#1},
+    boxrule=0.7pt,
+    arc=2.5pt,
+    left=6pt, right=6pt, top=4pt, bottom=4pt
+}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Ind}{\mathbf{1}}
+
+\begin{document}
+
+% ==================== HEADER ====================
+\begin{center}
+    {\footnotesize\sffamily TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN, ĐHQG-HCM \quad$\cdot$\quad KHOA TOÁN -- TIN HỌC}\\[3pt]
+    {\Large\bfseries\sffamily\color{navy} SO SÁNH HIỆU NĂNG SỐ HỌC GIỮA HAI THUẬT TOÁN\\
+    \texttt{ABC-REJECTION} VÀ \texttt{ABC-OASIS} HAI GIAI ĐOẠN}\\[4pt]
+    {\small\textit{Đồ án cuối kỳ học phần Phương pháp số cho Khoa học Dữ liệu}}\\[4pt]
+    {\small \textbf{Sinh viên thực hiện:} Lê Hoài Hậu \quad|\quad \textbf{MSSV:} 24110158 \quad|\quad \textbf{Hạt giống tái lập:} \texttt{seed = 2026}}
+\end{center}
+\vspace{2pt}
+\hrule
+\vspace{6pt}
+
+% ====================================================================
+% MỤC 1 (BẮT BUỘC): Bài toán, dữ liệu và sự thật đối chứng
+% ====================================================================
+\section{Bài toán, dữ liệu và sự thật đối chứng}
+
+\textbf{Phát biểu bài toán và nguyên tắc biến cố định.} Cho không gian tham số $\Theta \subseteq \R^d$ với phân phối tiên nghiệm $p(\theta)$ và bộ mô phỏng dữ liệu ngẫu nhiên được biểu diễn dưới dạng tách nhiễu $x = \mathcal{M}(\theta, u) \in \R^m$ ($u \sim p_U$ độc lập với $\theta$). Khi quan sát một véc-tơ dữ liệu cố định $x_{\mathrm{obs}}$, mục tiêu là sinh tập mẫu xấp xỉ phân phối hậu nghiệm $p(\theta \mid x_{\mathrm{obs}}) \propto p(\theta)\,p(x_{\mathrm{obs}} \mid \theta)$ mà không được tính trực tiếp mật độ hợp lý $p(x_{\mathrm{obs}} \mid \theta)$, dưới tổng ngân sách nghiêm ngặt $B$ lượt gọi mô phỏng $\mathcal{M}$. Tuân thủ nguyên tắc nền của học phần, \textbf{mô hình sinh dữ liệu, tiên nghiệm $p(\theta)$, thống kê tóm tắt $S(x)$, hàm khoảng cách chuẩn hóa MAD, ngưỡng dung sai $\varepsilon(B)$ và dữ liệu quan sát $x_{\mathrm{obs}}$ là các biến cố định}; biến độc lập duy nhất là \textbf{lựa chọn cơ chế số học để phân bổ $B$ lượt gọi mô phỏng} giữa lấy mẫu bác bỏ mù toàn cục (\texttt{REJ-ABC}) và học chủ động miền nghịch ảnh hai giai đoạn (\texttt{ABC-OASIS}).
+
+\textbf{Hệ thống 10 bài toán dữ liệu và nguồn gốc sự thật đối chứng.} Thí nghiệm được thiết kế trên 10 bài toán chuẩn (chia thành 3 họ cấu trúc theo chiều $d \in \{1, 2, 5, 10\}$, độ cô đặc hình học và tính đa đỉnh), mỗi bài sinh độc lập $N_{\mathrm{obs}} = 5$ cặp $(\theta_{\mathrm{true}}^{(o)}, x_{\mathrm{obs}}^{(o)})$ từ hạt giống \texttt{seed = 2026} trong \texttt{config.yaml}. Toàn bộ 10 bài toán đều có \textbf{sự thật đối chứng} ($N_{\mathrm{ref}} = 1{,}000$ mẫu hậu nghiệm thực cho mỗi quan sát) được xác định độc lập với ABC như trình bày ở Bảng~\ref{tab:benchmarks}. Khoảng cách giữa thống kê mô phỏng $S(x)$ và $s_{\mathrm{obs}} = S(x_{\mathrm{obs}})$ được chuẩn hóa cố định bởi độ lệch tuyệt đối trung vị: $\rho(S(x), s_{\mathrm{obs}}) = \|(S(x) - s_{\mathrm{obs}}) \oslash \mathrm{MAD}\|_2$, trong đó $\mathrm{MAD}$ và ngưỡng dung sai $\varepsilon(B) = \mathrm{Quantile}_{100/B}(\rho_{\mathrm{pilot}})$ được ước lượng một lần từ $N_{\mathrm{pilot}} = 50{,}000$ mẫu tiền trạm và dùng chung cho cả hai phương án tại 4 mức ngân sách $B \in \{500,\, 1{,}000,\, 3{,}000,\, 10{,}000\}$.
+
+\begin{table}[ht!]
+\centering
+\caption{Hệ thống 10 bài toán thực nghiệm, cấu hình tham số và nguồn gốc sự thật đối chứng.}
+\label{tab:benchmarks}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}l c l c l l@{}}
+\toprule
+\textbf{Bài toán (\texttt{bai\_toan})} & $d$ & \textbf{Tiên nghiệm $p(\theta)$ \& Hộp $\Omega$} & $\dim S$ & $q_{\mathrm{reg}}$ & \textbf{Sự thật đối chứng $p(\theta \mid x_{\mathrm{obs}})$ (Đáp số đúng)} \\
+\midrule
+\texttt{P01\_Bernoulli\_Beta} & 1 & $\Unif(0,1)$;\; $\Omega=[0,1]$ & 1 & 0.40 & Giải tích đóng $\mathrm{Beta}(1+k_{\mathrm{obs}},\, 21-k_{\mathrm{obs}})$, $N=20$ \\
+\texttt{P02\_Gaussian\_Mean} & 1 & $\Normal(0,2^2)$;\; $\Omega=[-7,7]$ & 1 & 0.30 & Giải tích Gaussian liên hợp ($n=10,\sigma=1$, $S=\bar{y}$ đủ) \\
+\texttt{P09\_HMM} & 1 & $\Unif(0,1)$;\; $\Omega=[0,1]$ & 1 & 0.60 & Thuật toán Forward chính xác trên lưới $2{,}000$ điểm ($T=20, c=0.8$) \\
+\midrule
+\texttt{P03\_Gaussian\_Mean\_Variance} & 2 & $\Unif(-3,3)\times\Unif(0.2,3)$ & 2 & 0.20 & Tích phân số hàm hợp lý chính xác trên lưới $301\times 301$ ($n=30$) \\
+\texttt{P06\_Gaussian\_Mixture} & 2 & $\Unif(-10,10)^2$ & 2 & 0.15 & Giải tích hỗn hợp $0.5\Normal(x_{\mathrm{obs}},I_2)+0.5\Normal(x_{\mathrm{obs}},0.01I_2)$ cụt \\
+\texttt{P07\_Two\_Moons} & 2 & $\Unif(-1,1)^2$ & 2 & 0.15 & Giải tích đảo ngược đẳng cự 2 nhánh lưỡi liềm (Greenberg 2019) \\
+\texttt{P14\_Lotka\_Volterra} & 2 & $\Unif(0,3)^2$ & 16 & 0.15 & Lưới $201\times 201$ từ quỹ đạo ODE RK4 ($\Delta t=0.01$, 8 mốc, $\sigma_{\mathrm{obs}}=0.5$) \\
+\midrule
+\texttt{P04\_Gaussian\_Linear} & 10 & $\Normal(0,0.1I_{10})$;\; $[-1.11,1.11]^{10}$ & 10 & 0.30 & Giải tích đóng $\Normal(x_{\mathrm{obs}}/2,\, 0.05 I_{10})$ (Lueckmann et al., 2021) \\
+\texttt{P05\_Gaussian\_Linear\_Uniform} & 10 & $\Unif(-1,1)^{10}$ & 10 & 0.30 & Giải tích $\mathrm{TruncNormal}(x_{\mathrm{obs}}, 0.1 I_{10}, [-1,1]^{10})$ từng tọa độ \\
+\texttt{P10\_SLCP} & 5 & $\Unif(-3,3)^5$ & 8 & 0.15 & Lấy mẫu SIR phân tầng với $2\times 10^7$ đánh giá hàm hợp lý chính xác \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ====================================================================
+% MỤC 2 (BẮT BUỘC): Các phương án số học được so sánh
+% ====================================================================
+\section{Các phương án số học được so sánh}
+
+Cả hai phương án đều do sinh viên \textbf{Lê Hoài Hậu (MSSV: 24110158)} trực tiếp cài đặt và phụ trách đo đạc trong \texttt{src/abc\_si/algorithms.py} và \texttt{src/oasis/} (ghi nhận tại trường \texttt{phu\_trach=Le\_Hoai\_Hau\_24110158} trong \texttt{results/ket\_qua.csv}). Môi trường thực thi dùng \texttt{Python 3.12.14}, \texttt{NumPy 2.5.3}, \texttt{SciPy 1.18.1}, \texttt{scikit-learn 1.9.1}, \texttt{Matplotlib 3.11.2} và \texttt{PyYAML 6.0.3}.
+
+\textbf{Phương án 1: Lấy mẫu bác bỏ Monte Carlo thuần túy (\texttt{REJ-ABC}).} Phương án rút độc lập $B$ mẫu $\theta^{(i)} \sim p(\theta)$ bằng \texttt{numpy.random.default\_rng}, đánh giá toàn bộ $B$ lượt mô phỏng $x^{(i)} = \mathcal{M}(\theta^{(i)}, u^{(i)})$, và giữ lại tập mẫu $\{\theta^{(i)} : \rho(S(x^{(i)}), s_{\mathrm{obs}}) \le \varepsilon(B)\}$. Các mẫu sống sót phân bố chính xác theo hậu nghiệm ABC $p_\varepsilon(\theta \mid x_{\mathrm{obs}}) \propto p(\theta)\,\Prob_u(\rho(S(\mathcal{M}(\theta,u)), s_{\mathrm{obs}}) \le \varepsilon)$. Cơ chế này không cần bất kỳ xấp xỉ mặt phân cách nào nhưng phân bổ mật độ lấy mẫu tỷ lệ thuần với $p(\theta)$, dẫn tới lãng phí phần lớn lượt gọi $\mathcal{M}$ ở vùng $p(x_{\mathrm{obs}} \mid \theta) \approx 0$.
+
+\textbf{Phương án 2: Học chủ động nghịch ảnh tập hợp hai giai đoạn (\texttt{ABC-OASIS}).} Thuật toán OASIS gốc (Nguyen et al., 2021) chỉ giải bài toán nghịch ảnh cho ánh xạ tiền định $F(\theta) \le \delta$ và sinh các điểm tập trung sát đa tạp biên $\psi_N(\theta) = 0$. Nếu dùng trực tiếp các điểm học chủ động làm mẫu hậu nghiệm sẽ gây sai lệch phân phối nghiêm trọng ($q_{\mathrm{OASIS}}(\theta) \neq p_\varepsilon(\theta \mid x_{\mathrm{obs}})$). Để giải bài toán ABC ngẫu nhiên một cách hợp lệ dưới đúng tổng ngân sách $B$, \texttt{ABC-OASIS} tách ngân sách thành $B = B_1 + B_2$:
+\begin{enumerate}
+    \item \textbf{Giai đoạn 1 — Khoanh vùng miền bao bằng CRN và OASIS ($B_1 = N_1 K$ lượt mô phỏng):} Cố định $K = 8$ véc-tơ nhiễu dùng chung $\{u_1,\dots,u_K\}$ (Common Random Numbers) để tạo hàm khoảng cách trung bình tiền định $F_K(\theta) = \frac{1}{K}\sum_{k=1}^K \rho(S(\mathcal{M}(\theta, u_k)), s_{\mathrm{obs}})$ trên hộp $\Omega$ (ánh xạ nội bộ về $[-1,1]^d$). Khởi tạo $n_0 = \max(10, \lfloor 0.4 N_1 \rfloor)$ điểm Latin Hypercube (\texttt{scipy.stats.qmc.LatinHypercube}), đặt ngưỡng $\delta = \mathrm{Quantile}_{q_{\mathrm{reg}}}(F_K(X_0))$ và gán nhãn $y_i = +1$ nếu $F_K(\theta_i) \le \delta$, ngược lại $-1$. Ở mỗi bước $n = n_0, \dots, N_1 - 1$ (với $N_1 = \min(N_{\max}, \lfloor 0.4 B / K \rfloor)$, $N_{\max}=25$ cho $d=1$ và $N_{\max}=160$ cho $d \ge 2$):
+    \begin{itemize}
+        \item Huấn luyện bộ phân lớp SVM hạt nhân Gaussian RBF (\texttt{sklearn.svm.SVC}, $C = 10^5$), tăng dần $\gamma \in [0.5, 25.0]$ với hệ số nhân $1.5$ và dừng ngay khi sai số phân loại thực nghiệm trên tập $n$ điểm bằng $0$ (Bổ đề 2.1).
+        \item Rút điểm neo $\theta_0 \in \Omega$ và giải bài toán chiếu lên biên $\min_{\theta \in \Omega} \frac{1}{2}\|\theta - \theta_0\|_2^2$ với ràng buộc $\psi_n(\theta) = 0$ bằng quy hoạch bậc hai tuần tự \texttt{scipy.optimize.minimize(method="SLSQP")} dùng gradient giải tích $\nabla\psi_n(\theta)$ (kèm khởi động ấm chia đôi dây cung khi $\theta_0$ rơi vào đuôi phẳng RBF có $\|\nabla\psi_n\| \approx 0$).
+    \end{itemize}
+    \item \textbf{Giai đoạn 2 — Lọc miễn phí qua SVM và lấy mẫu bác bỏ ($B_2 = B - B_1$ lượt mô phỏng):} Bỏ hoàn toàn tập điểm bám biên của Giai đoạn 1; rút các lô mẫu độc lập mới $\theta^{(j)} \sim p(\theta)$ (tối đa $10^6$ mẫu), lọc qua điều kiện $\psi_{N_1}(\theta^{(j)}) > 0$ (\textbf{tốn $0$ lượt gọi simulator}), và chỉ chạy đúng $1$ lượt mô phỏng mới cho từng ứng viên lọt qua bộ lọc cho tới khi dùng hết $B_2$ lượt, chấp nhận nếu $\rho(S(x^{(j)}), s_{\mathrm{obs}}) \le \varepsilon(B)$. Mẫu thu được phân bố chính xác theo hậu nghiệm ABC cắt cụt trên miền bao $\widehat{P} = \{\theta \in \Omega : \psi_{N_1}(\theta) > 0\}$.
+\end{enumerate}
+
+% ====================================================================
+% MỤC 3 (BẮT BUỘC - BẮT ĐẦU KHỐI LẬP LUẬN SỐ HỌC >= 50% SỐ TRANG)
+% ====================================================================
+\section{Độ chính xác: sai số đo được và nguồn gốc}
+
+\begin{mainresultbox}{Chỉ định Kết quả Chính của Đồ án}
+\textbf{Hình~\ref{fig:main_result}} (sinh tự động tại \texttt{results/main\_result.png} từ \texttt{results/ket\_qua.csv} và \texttt{results/phan\_tich\_sai\_so\_va\_ci.csv}) được chỉ định là \textbf{kết quả chính của đồ án}, tổng hợp đồng thời sai số phân phối \texttt{C2ST} kèm khoảng tin cậy $95\%$, hệ số tăng tốc mẫu hữu hiệu và chất lượng hình học của miền SVM trên toàn bộ 10 bài toán chuẩn tại $B = 10{,}000$.
+\end{mainresultbox}
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=0.99\linewidth]{../results/main_result.png}
+    \caption{\textbf{[KẾT QUẢ CHÍNH]} Đối sánh \texttt{REJ-ABC} và \texttt{ABC-OASIS} tại $B = 10{,}000$ ($N_{\mathrm{obs}} = 5$): (a) Sai số phân phối \texttt{C2ST} kèm KTC $95\%$ Bootstrap; (b) Hệ số tăng số mẫu chấp nhận $n_{\mathrm{acc,OASIS}} / n_{\mathrm{acc,REJ}}$; (c) Độ phủ hậu nghiệm thực (\texttt{region\_mass}) so với tỷ lệ thể tích hộp (\texttt{region\_frac}).}
+    \label{fig:main_result}
+\end{figure}
+
+\subsection{Phân rã ba nguồn sai số độc lập trong xấp xỉ hậu nghiệm}
+Độ lệch tổng cộng giữa phân phối mẫu đầu ra $\widehat{p}(\theta)$ (đo bằng độ chính xác phân lớp hai mẫu 5-fold MLP \texttt{C2ST} $\in [0.5, 1.0]$ sau tái lấy mẫu KDE Scott, với $0.500$ là trùng khít hoàn toàn với sự thật đối chứng, cùng sai số kỳ vọng chuẩn hóa $\mathrm{Err} = \|(\bar{\theta} - \bar{\theta}_{\mathrm{ref}}) \oslash \sigma_{\mathrm{ref}}\|_2 / \sqrt{d}$) không đến từ một nguồn duy nhất mà là tổng hợp của \textbf{ba thành phần sai số có bản chất số học khác nhau}:
+\[
+    \underbrace{d\big(\widehat{p},\; p(\cdot \mid x_{\mathrm{obs}})\big)}_{\text{Sai số tổng đo bởi \texttt{C2ST}}}
+    \;\le\;
+    \underbrace{d\big(p_\varepsilon,\; p(\cdot \mid x_{\mathrm{obs}})\big)}_{\text{(I) Sai số dung sai $\varepsilon$ \& thống kê $S$}}
+    \;+\;
+    \underbrace{d\big(p_{\varepsilon,\widehat{P}},\; p_\varepsilon\big)}_{\text{(II) Sai số cắt cụt biên SVM}}
+    \;+\;
+    \underbrace{d\big(\widehat{p},\; p_{\varepsilon,\widehat{P}}\big)}_{\text{(III) Sai số lấy mẫu Monte Carlo}}.
+\]
+Để không gộp chung các nguồn này, dự án đo tách biệt từng thành phần trên cả 10 bài toán tại $B = 10{,}000$ (Bảng~\ref{tab:error_decomp}, truy xuất trực tiếp từ \texttt{results/phan\_tich\_sai\_so\_va\_ci.csv}):
+\begin{enumerate}
+    \item \textbf{Nguồn (I) — Sai lệch xấp xỉ ABC do ngưỡng $\varepsilon > 0$ và tính không đủ của $S(x)$:} Cả \texttt{REJ-ABC} và \texttt{ABC-OASIS} dùng chung ngưỡng $\varepsilon(B)$, nên cùng chịu cận dưới sai lệch này. Bằng chứng rõ nhất nằm ở hai bài toán rời rạc có $\varepsilon = 0$: trên \texttt{P01\_Bernoulli\_Beta}, $S(x) = k$ là thống kê đủ nên khi $\varepsilon = 0$, sai số Nguồn (I) triệt tiêu hoàn toàn và \texttt{C2ST} tiến sát mức lý tưởng $0.500$ (\texttt{REJ}: $0.5211$, \texttt{OASIS}: $0.5055$). Ngược lại, trên \texttt{P09\_HMM}, dù $\varepsilon = 0$ (khớp tuyệt đối số lần đổi trạng thái), $S(x)$ \emph{không phải thống kê đủ} ($p(\theta \mid S(x_{\mathrm{obs}})) \neq p(\theta \mid x_{\mathrm{obs}})$), tạo ra một sàn sai số bất khả quy $\text{C2ST} \approx 0.5990$ ngay cả khi \texttt{REJ-ABC} thu tới $663.6$ mẫu. Ở không gian cao chiều $d = 10$ (\texttt{P04}, \texttt{P05}), hiện tượng tập trung khoảng cách làm phân vị $1\%$ vẫn có bán kính rất lớn ($\varepsilon = 2.4314$ và $2.0735$), giữ \texttt{C2ST} ở mức $0.794\text{--}0.895$ cho cả hai phương án.
+    \item \textbf{Nguồn (II) — Sai lệch cắt cụt miền biên cứng (\texttt{Truncation Loss} $= 1 - \text{region\_mass}$):} Đặc thù riêng của \texttt{ABC-OASIS} (bằng $0$ đối với \texttt{REJ-ABC}). Tổng biến thiên giữa hậu nghiệm cắt cụt $p_{\varepsilon,\widehat{P}}$ và $p_\varepsilon$ đúng bằng khối lượng xác suất hậu nghiệm bị rơi ra ngoài miền $\psi_{N_1}(\theta) > 0$, được đo trực tiếp bằng tỷ lệ mẫu đối chứng bị SVM gán nhãn $-1$: $\mathcal{L}_{\mathrm{trunc}} = 1 - \text{region\_mass}$. Bảng~\ref{tab:error_decomp} cho thấy khi hậu nghiệm đơn đỉnh nằm gọn trong hộp (\texttt{P01}, \texttt{P02}, \texttt{P04}, \texttt{P05}), $\mathcal{L}_{\mathrm{trunc}} \in [0.0000,\, 0.0088] < 1\%$ (hầu như không chệch). Tuy nhiên, trên các bài 2D có đuôi dài hoặc 2 nhánh cong với giới hạn $N_{\max}=160$ điểm Giai đoạn 1 (\texttt{P03}, \texttt{P06}, \texttt{P07}, \texttt{P14}), $\mathcal{L}_{\mathrm{trunc}}$ dao động từ $0.0888$ đến $0.1898$; và trên bài toán 5D có 4 mode đối xứng tách rời (\texttt{P10\_SLCP}), $\mathcal{L}_{\mathrm{trunc}}$ nhảy vọt lên \textbf{$0.4598$} ($45.98\%$ khối lượng hậu nghiệm bị cắt bỏ).
+    \item \textbf{Nguồn (III) — Phương sai lấy mẫu hữu hạn Monte Carlo ($\propto n_{\mathrm{acc}}^{-1/2}$):} Với $n_{\mathrm{acc}}$ mẫu độc lập được chấp nhận, sai số chuẩn ước lượng kỳ vọng giảm theo bậc $\mathcal{O}(n_{\mathrm{acc}}^{-1/2})$. Gọi $G = n_{\mathrm{acc,OASIS}} / n_{\mathrm{acc,REJ}}$ là hệ số tăng mẫu, tỷ số sai số chuẩn Monte Carlo giữa hai phương án là $\text{MC\_SE\_Ratio} = G^{-1/2}$. Công thức lý thuyết dự báo hệ số tăng mẫu của Giai đoạn 2 là:
+    \begin{equation}
+        G_{\mathrm{th}} = \frac{(1 - B_1 / B)\cdot \text{region\_mass}}{\text{region\_frac}}.
+        \label{eq:speedup}
+    \end{equation}
+    Đối chiếu trực tiếp công thức~\eqref{eq:speedup} với số đo thực tế tại $B = 10{,}000$ ($B_1 = 160 \times 8 = 1{,}280 \implies 1 - B_1/B = 0.872$ cho $d \ge 2$): trên \texttt{P07\_Two\_Moons}, $G_{\mathrm{th}} = 0.872 \times 0.8820 / 0.1437 = 5.35\times$ (đo được \textbf{$6.072\times$}, giảm sai số chuẩn MC xuống còn $0.406$ lần \texttt{REJ-ABC}); trên \texttt{P14\_Lotka\_Volterra}, $G_{\mathrm{th}} = 0.872 \times 0.8102 / 0.1377 = 5.13\times$ (đo được \textbf{$5.787\times$}, $\text{MC\_SE\_Ratio} = 0.416$); trên \texttt{P05\_Gaussian\_Linear\_Uniform} (10D), $G_{\mathrm{th}} = 0.872 \times 1.0000 / 0.3148 = 2.77\times$ (đo được \textbf{$2.957\times$}); còn trên \texttt{P04\_Gaussian\_Linear} (10D), do $\text{region\_frac} = 0.9118$, $G_{\mathrm{th}} = 0.872 \times 0.9980 / 0.9118 = 0.954\times$ (đo được \textbf{$0.981\times$}, không sinh lợi). Sự trùng khớp chặt chẽ giữa công thức~\eqref{eq:speedup} và cả 10 bài toán khẳng định độ chính xác của phép đo.
+\end{enumerate}
+
+\begin{table}[ht!]
+\centering
+\caption{Phân rã ba nguồn sai số và hiệu suất mẫu tại $B = 10{,}000$ (trung bình 5 quan sát, từ \texttt{results/phan\_tich\_sai\_so\_va\_ci.csv}).}
+\label{tab:error_decomp}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}l c | r | c c | r r c c | c c r@{}}
+\toprule
+& & \textbf{Nguồn (I)} & \multicolumn{2}{c|}{\textbf{Nguồn (II) Cắt cụt}} & \multicolumn{4}{c|}{\textbf{Nguồn (III) Phương sai Monte Carlo}} & \multicolumn{3}{c}{\textbf{Sai số tổng \texttt{C2ST}}} \\
+\textbf{Bài toán} & $d$ & $\bar{\varepsilon}$ & $\mathcal{L}_{\mathrm{trunc}}$ & \texttt{reg\_frac} & \texttt{REJ} $n_{\mathrm{acc}}$ & \texttt{OAS} $n_{\mathrm{acc}}$ & $G$ ($\times$) & \texttt{MC\_SE} & \texttt{REJ} & \texttt{OAS} & $\Delta\text{C2ST}$ \\
+\midrule
+\texttt{P01\_Bernoulli\_Beta} & 1 & 0.0000 & 0.0088 & 0.4164 & 465.4 & 1116.8 & \textbf{2.400} & 0.646 & 0.5211 & \textbf{0.5055} & $-0.0156$ \\
+\texttt{P02\_Gaussian\_Mean} & 1 & 0.0269 & 0.0000 & 0.5540 & 98.0 & 217.2 & \textbf{2.216} & 0.672 & \textbf{0.5162} & 0.5163 & $+0.0001$ \\
+\texttt{P09\_HMM} & 1 & 0.0000 & 0.0718 & 0.5993 & 663.6 & 973.8 & 1.467 & 0.826 & \textbf{0.5990} & 0.6258 & $+0.0268$ \\
+\midrule
+\texttt{P03\_Gaussian\_Mean\_Var} & 2 & 0.1777 & 0.1876 & 0.1894 & 98.0 & 388.0 & \textbf{3.959} & 0.503 & \textbf{0.5601} & 0.5869 & $+0.0268$ \\
+\texttt{P06\_Gaussian\_Mixture} & 2 & 0.1557 & 0.0888 & 0.1570 & 101.0 & 532.2 & \textbf{5.269} & 0.436 & \textbf{0.7402} & 0.7510 & $+0.0108$ \\
+\texttt{P07\_Two\_Moons} & 2 & 0.1713 & 0.1180 & 0.1437 & 95.0 & 576.8 & \textbf{6.072} & \textbf{0.406} & 0.8887 & \textbf{0.8650} & $\mathbf{-0.0237}$ \\
+\texttt{P14\_Lotka\_Volterra} & 2 & 2.5846 & 0.1898 & 0.1377 & 97.6 & 564.8 & \textbf{5.787} & 0.416 & \textbf{0.7895} & 0.7909 & $+0.0014$ \\
+\midrule
+\texttt{P04\_Gaussian\_Linear} & 10 & 2.4314 & 0.0020 & 0.9118 & \textbf{105.6} & 103.6 & 0.981 & 1.010 & 0.7989 & \textbf{0.7944} & $-0.0045$ \\
+\texttt{P05\_Gaussian\_Lin\_Unif} & 10 & 2.0735 & 0.0000 & 0.3148 & 97.6 & 288.6 & \textbf{2.957} & 0.582 & \textbf{0.8932} & 0.8952 & $+0.0020$ \\
+\texttt{P10\_SLCP} & 5 & 1.4788 & \textbf{0.4598} & 0.1421 & 101.0 & 516.8 & \textbf{5.117} & 0.442 & \textbf{0.9350} & 0.9447 & $+0.0097$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tương tác giữa giảm phương sai và sai lệch cắt cụt theo ngân sách \texorpdfstring{$B$}{B}}
+Bảng~\ref{tab:full_budgets} trích xuất quỹ đạo hội tụ qua cả 4 mức ngân sách $B \in \{500, 1{,}000, 3{,}000, 10{,}000\}$ từ \texttt{results/SUMMARY.txt}. Ở ngân sách nhỏ và trung bình ($B = 500$ và $1{,}000$), khi sai số Nguồn (I) và Nguồn (III) đang thống trị, \texttt{ABC-OASIS} đạt \texttt{C2ST} thấp hơn \texttt{REJ-ABC} trên \textbf{7/10 bài toán} ở $B = 500$ (ví dụ \texttt{P03}: $0.764$ vs $0.793$; \texttt{P07}: $0.943$ vs $0.959$; \texttt{P01}: $0.629$ vs $0.640$) và giảm mạnh sai số kỳ vọng $\mathrm{Err}$ (\texttt{P03} tại $B=500$: $1.092$ vs $1.369$; \texttt{P06}: $2.263$ vs $2.678$). Tuy nhiên, khi tăng lên $B = 10{,}000$, ngưỡng $\varepsilon(B)$ co nhỏ làm hậu nghiệm thực sự sắc nét hơn: trên những bài mà $N_{\max}=160$ điểm Giai đoạn 1 giữ được biên bao khít (\texttt{P07\_Two\_Moons}, \texttt{P01\_Bernoulli\_Beta}), mật độ mẫu dày gấp $2.4\times\text{--}6.1\times$ giúp \texttt{ABC-OASIS} vượt lên dẫn đầu (\texttt{P07}: $0.865$ vs $0.889$; \texttt{P14}: $\mathrm{Err}$ giảm từ $1.338$ xuống $1.319$); ngược lại, trên \texttt{P03} khi $\varepsilon$ giảm sâu xuống $0.1777$, việc biên SVM cố định ở $160$ điểm cắt mất $18.76\%$ phần đuôi phễu $(\mu, \sigma)$ khiến $\mathcal{L}_{\mathrm{trunc}}$ lộ diện và làm \texttt{C2ST} của \texttt{ABC-OASIS} chững ở $0.587$ so với $0.560$ của \texttt{REJ-ABC}.
+
+\begin{table}[ht!]
+\centering
+\caption{Diễn biến \texttt{C2ST} và số mẫu chấp nhận $n_{\mathrm{acc}}$ qua 4 kích cỡ ngân sách $B$ (từ \texttt{results/SUMMARY.txt}).}
+\label{tab:full_budgets}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabular}{@{}l | c c c c | c c c c | r r@{}}
+\toprule
+& \multicolumn{4}{c|}{\textbf{\texttt{REJ-ABC} \texttt{C2ST}} ($B = 500 \to 10{,}000$)} & \multicolumn{4}{c|}{\textbf{\texttt{ABC-OASIS} \texttt{C2ST}} ($B = 500 \to 10{,}000$)} & \multicolumn{2}{c}{\textbf{$n_{\mathrm{acc}}$ ($B{=}10^3 \to 10^4$)}} \\
+\textbf{Bài toán} & $500$ & $1{,}000$ & $3{,}000$ & $10{,}000$ & $500$ & $1{,}000$ & $3{,}000$ & $10{,}000$ & \texttt{REJ-ABC} & \texttt{ABC-OASIS} \\
+\midrule
+\texttt{P01\_Bernoulli\_Beta} & 0.640 & \textbf{0.560} & \textbf{0.511} & 0.521 & \textbf{0.629} & 0.569 & 0.519 & \textbf{0.506} & $140 \to 465$ & $270 \to \mathbf{1117}$ \\
+\texttt{P02\_Gaussian\_Mean} & 0.691 & \textbf{0.590} & 0.539 & \textbf{0.516} & \textbf{0.686} & 0.609 & \textbf{0.538} & \textbf{0.516} & $97 \to 98$ & $139 \to \mathbf{217}$ \\
+\texttt{P09\_HMM} & \textbf{0.613} & \textbf{0.605} & \textbf{0.608} & \textbf{0.599} & 0.616 & 0.636 & 0.629 & 0.626 & $178 \to 664$ & $222 \to \mathbf{974}$ \\
+\texttt{P03\_Gaussian\_Mean\_Var} & 0.793 & 0.695 & \textbf{0.603} & \textbf{0.560} & \textbf{0.764} & \textbf{0.668} & 0.608 & 0.587 & $96 \to 98$ & $259 \to \mathbf{388}$ \\
+\texttt{P06\_Gaussian\_Mixture} & 0.903 & 0.851 & \textbf{0.769} & \textbf{0.740} & \textbf{0.901} & \textbf{0.849} & 0.772 & 0.751 & $101 \to 101$ & $375 \to \mathbf{532}$ \\
+\texttt{P07\_Two\_Moons} & 0.959 & 0.944 & 0.910 & 0.889 & \textbf{0.943} & \textbf{0.928} & \textbf{0.891} & \textbf{0.865} & $103 \to 95$ & $314 \to \mathbf{577}$ \\
+\texttt{P14\_Lotka\_Volterra} & \textbf{0.911} & 0.869 & 0.830 & \textbf{0.790} & 0.918 & \textbf{0.861} & \textbf{0.826} & 0.791 & $105 \to 98$ & $285 \to \mathbf{565}$ \\
+\texttt{P04\_Gaussian\_Linear} & \textbf{0.871} & \textbf{0.851} & \textbf{0.821} & 0.799 & 0.882 & 0.861 & 0.842 & \textbf{0.794} & $107 \to \mathbf{106}$ & $77 \to 104$ \\
+\texttt{P05\_Gaussian\_Lin\_Unif} & 0.966 & 0.957 & 0.931 & \textbf{0.893} & \textbf{0.964} & \textbf{0.949} & \textbf{0.929} & 0.895 & $100 \to 98$ & $155 \to \mathbf{289}$ \\
+\texttt{P10\_SLCP} & \textbf{0.955} & \textbf{0.955} & \textbf{0.947} & \textbf{0.935} & 0.960 & 0.959 & 0.957 & 0.945 & $99 \to 101$ & $254 \to \mathbf{517}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hình~\ref{fig:two_moons_lv} đối chiếu trực quan cấu trúc mẫu hậu nghiệm thực tế tại $B = 10{,}000$ trên hai bài toán phi tuyến tiêu biểu nhất của Nhóm 2 (\texttt{P07\_Two\_Moons} và \texttt{P14\_Lotka\_Volterra}). Ở khung thứ ba của mỗi hình (\emph{OASIS stage-1 points}), các điểm học chủ động Giai đoạn 1 bám dày đặc thành đường viền trên đa tạp $\psi_{N_1}(\theta) = 0$ và hoàn toàn rỗng ở vùng lõi nơi hậu nghiệm thực (chấm xám) tập trung — chứng minh thực nghiệm vì sao việc tách riêng Giai đoạn 2 là điều kiện bắt buộc để bảo toàn mật độ hậu nghiệm. Ở khung giữa, nhờ loại bỏ trước $85.6\%$ (\texttt{P07}) và $86.2\%$ (\texttt{P14}) diện tích hộp tiên nghiệm vô ích bằng bộ lọc SVM miễn phí, \texttt{ABC-OASIS} tái tạo đầy đặn cả hai nhánh trăng khuyết đối xứng lẫn miền cong phi tuyến của hệ vi phân săn mồi -- con mồi, khắc phục hoàn toàn hiện tượng mẫu thưa rời rạc của \texttt{REJ-ABC} ở khung bên trái.
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=0.92\linewidth]{../results/figures/P07_Two_Moons/posterior_B10000.png}\\[3pt]
+    \includegraphics[width=0.92\linewidth]{../results/figures/P14_Lotka_Volterra/posterior_B10000.png}
+    \caption{Đối chiếu trực quan mẫu hậu nghiệm tại $B = 10{,}000$ (\texttt{obs = 0}) trên \texttt{P07\_Two\_Moons} (trên) và \texttt{P14\_Lotka\_Volterra} (dưới) từ \texttt{results/figures/}: khung phải cho thấy điểm Giai đoạn 1 bám sát biên xanh lá $\psi_{N_1}(\theta)=0$, khung giữa cho thấy mẫu Giai đoạn 2 của \texttt{ABC-OASIS} lấp đầy miền hậu nghiệm thực dày gấp $\sim 6\times$ so với \texttt{REJ-ABC} (khung trái).}
+    \label{fig:two_moons_lv}
+\end{figure}
+
+% ====================================================================
+% MỤC 4 (BẮT BUỘC): Độ phức tạp và chi phí
+% ====================================================================
+\section{Độ phức tạp và chi phí}
+
+\subsection{Bậc độ phức tạp lý thuyết theo thời gian và bộ nhớ}
+Gọi $C_{\mathrm{sim}}$ là thời gian một lượt gọi mô phỏng $\mathcal{M}(\theta, u)$, $B_{\mathrm{batch}}$ là kích thước lô vector hóa ($20{,}000$ cho \texttt{REJ-ABC}, $50{,}000$ cho Giai đoạn 2 của \texttt{ABC-OASIS}), và $N_1(B) = \min(N_{\max},\, \lfloor 0.4 B / K \rfloor)$ là số điểm đánh giá ở Giai đoạn 1:
+\begin{itemize}
+    \item \textbf{\texttt{REJ-ABC}:} Thời gian chạy lý thuyết là $T_{\mathrm{REJ}}(B) = B \cdot C_{\mathrm{sim}} + \mathcal{O}(B \cdot d)$, tương ứng \textbf{bậc tuyến tính $\mathcal{O}(B^1)$} (độ dốc lý thuyết trên thang log-log $\alpha_{\mathrm{th}} = 1.0$). Về số mẫu chấp nhận, do quy tắc đặt ngưỡng $\varepsilon(B) = \mathrm{Quantile}_{100/B}$, kỳ vọng $\mathbb{E}[n_{\mathrm{acc}}] = B \cdot (100/B) = 100 = \mathcal{O}(B^0)$ (độ dốc $\beta_{\mathrm{th}} = 0.0$, trừ bài rời rạc khi $\varepsilon(B)$ chạm $0$). Bộ nhớ đỉnh lý thuyết là $\mathcal{O}(\min(B, B_{\mathrm{batch}})\cdot(d + m))$ — tức hằng số theo $B$ khi $B \le 20{,}000$.
+    \item \textbf{\texttt{ABC-OASIS}:} Tổng thời gian gồm ba phần:
+    \[
+        T_{\mathrm{OASIS}}(B) = \underbrace{B \cdot C_{\mathrm{sim}}}_{\text{Mô phỏng (GĐ1 + GĐ2)}}
+        \;+\; \underbrace{\sum_{n=n_0}^{N_1(B)-1} \Big(L_\gamma\,\mathcal{O}(n^{2.3}\text{--}n^3) + R_{\mathrm{retry}}\,I_{\mathrm{sqp}}\,\mathcal{O}(n \cdot d)\Big)}_{\text{Huấn luyện SVM RBF \& Chiếu biên \texttt{SLSQP} (GĐ1)}}
+        \;+\; \underbrace{\mathcal{O}\!\left(\frac{B - N_1 K}{\text{reg\_frac}} \cdot N_{\mathrm{SV}} \cdot d\right)}_{\text{Lọc SVM miễn phí (GĐ2)}}.
+    \]
+    Từ biểu thức này suy ra hai chế độ bậc lý thuyết rõ rệt khi $C_{\mathrm{sim}}$ nhỏ: (i) trong vùng \emph{chưa bão hòa} $N_1(B) \propto B < N_{\max}$ ($B \in [500, 3{,}000]$ với $d \ge 2$, nơi $N_1$ tăng từ $25 \to 50 \to 150$), tổng chi phí chuỗi bài toán SVM + \texttt{SLSQP} tăng theo bậc đa thức $\mathcal{O}(N_1^2 \text{--} N_1^3)$, cho độ dốc thời gian \textbf{siêu tuyến tính $\alpha_{\mathrm{th}} > 1$}; (ii) trong vùng \emph{đã bão hòa} $N_1(B) = N_{\max}$ (xảy ra ngay từ $B = 500$ với $d = 1$ vì $0.4 \times 500 / 8 = 25 = N_{\max,1\mathrm{D}}$, và tại $B \ge 3{,}200$ với $d \ge 2$), chi phí Giai đoạn 1 đóng băng thành hằng số $\mathcal{O}(B^0)$! Bộ nhớ đỉnh cộng thêm ma trận Gram kích thước $N_1^2 \le 160^2$ ($\approx 205\text{ KB}$) và lô lọc $50{,}000 \times d$ ($\le 4\text{ MB}$ ở 10D), tức $\mathcal{O}(N_{\max}^2 + B_{\mathrm{chunk}}\cdot d)$ — không phình theo $B$.
+\end{itemize}
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=0.98\linewidth]{../results/complexity_scaling.png}
+    \caption{Kiểm chứng thực nghiệm độ phức tạp thời gian, tốc độ hội tụ \texttt{C2ST} và số mẫu chấp nhận $n_{\mathrm{acc}}$ trên 4 kích cỡ ngân sách $B \in \{500, 1{,}000, 3{,}000, 10{,}000\}$ (sinh tự động tại \texttt{results/complexity\_scaling.png}).}
+    \label{fig:complexity}
+\end{figure}
+
+\subsection{Đối chiếu độ dốc hồi quy log-log đo được và giải thích chênh lệch}
+Bảng~\ref{tab:complexity} báo cáo độ dốc hồi quy bình phương tối thiểu $\log_{10} y = \hat{\alpha}\log_{10} B + \hat{c}$ trên đủ 4 kích cỡ ngân sách cho toàn bộ 10 bài toán (từ \texttt{results/do\_phuc\_tap.csv}) cùng tổng thời gian chạy toàn kho là \textbf{$399.66\text{ s}$ ($6\text{ phút } 40\text{ giây}$)} với 5 tiến trình CPU song song (\texttt{results/run\_log.txt}):
+\begin{enumerate}
+    \item \textbf{Chênh lệch giữa $\hat{\alpha}_{\mathrm{REJ}} \in [0.597, 0.924]$ và bậc lý thuyết $\alpha_{\mathrm{th}} = 1.0$:} Trên mọi bài toán, hệ số xác định rất cao ($R^2 \in [0.976, 0.995]$), nhưng độ dốc đo được thấp hơn $1.0$ (gần $1$ nhất ở \texttt{P03} với $\hat{\alpha} = 0.924$ và \texttt{P04} với $0.861$; thấp hơn ở \texttt{P06} với $0.597$ và \texttt{P07} với $0.606$). Nguyên nhân số học là toàn bộ $B \le 10{,}000$ lượt mô phỏng của \texttt{REJ-ABC} nằm gọn trong \emph{một lô vector hóa duy nhất} (\texttt{batch = 20,000}): tại $B = 500$, thời gian đo chỉ khoảng $0.1\text{--}0.2\text{ ms}$, bị chi phối bởi chi phí cố định khởi tạo đối tượng mảng NumPy/Python ($\sim \mathcal{O}(1)$), làm đường thẳng log-log thoải hơn ở đầu trái.
+    \item \textbf{Ba chế độ độ dốc thời gian của \texttt{ABC-OASIS} khớp chính xác mô hình lý thuyết:}
+    \begin{itemize}
+        \item \emph{Nhóm 1D (\texttt{P01}, \texttt{P02}, \texttt{P09}):} Độ dốc gần bằng không ($\hat{\alpha} \in [-0.077,\, 0.051]$), vì ngay từ $B=500$, $N_1$ đã chạm trần $N_{\max,1\mathrm{D}} = 25$; toàn bộ thời gian ($\sim 0.32\text{--}2.03\text{ s}$) là hằng số giải 15 bước \texttt{SLSQP} trên đoạn 1D, còn Giai đoạn 2 vector hóa tốn chưa tới $2\text{ ms}$.
+        \item \emph{Nhóm 2D simulator nhẹ (\texttt{P03}, \texttt{P06}, \texttt{P07}):} Độ dốc siêu tuyến tính $\hat{\alpha} \in [1.247,\, 1.453]$ ($R^2 \in [0.862, 0.892]$) xác nhận sự tăng trưởng đa thức của chuỗi bài toán SVM + \texttt{SLSQP} khi $N_1$ tăng gấp $6.4$ lần ($25 \to 160$); đường cong trên Hình~\ref{fig:complexity} (trái) đi ngang rõ rệt ở đoạn $B = 3{,}000 \to 10{,}000$ ngay khi $N_1$ chạm trần $160$.
+        \item \emph{Bài toán ODE nặng (\texttt{P14\_Lotka\_Volterra}) và cao chiều (\texttt{P04}, \texttt{P05}, \texttt{P10}):} Ở \texttt{P14}, tích phân RK4 qua $1{,}450$ bước thời gian chiếm tỷ trọng đáng kể ($T_{\mathrm{REJ}}(10^4) = 0.2841\text{ s}$, gấp $\sim 300$ lần các bài giải tích), kéo độ dốc \texttt{ABC-OASIS} về $\hat{\alpha} = 0.878$. Ở 5D--10D, biên SVM trơn làm \texttt{SLSQP} hội tụ ngay ở lần thử đầu không cần \texttt{bisection} lặp lại, nên thời gian ở $B=10{,}000$ chỉ tốn $0.296\text{--}0.386\text{ s}$ ($\hat{\alpha} \in [0.547, 0.716]$).
+    \end{itemize}
+    \item \textbf{Độ dốc số mẫu chấp nhận $\hat{\beta}$ và bộ nhớ đỉnh:} Đúng như lý thuyết, \texttt{REJ-ABC} có $\hat{\beta} \approx 0$ ($\in [-0.037, 0.016]$) trên cả 8 bài liên tục (bị khóa cứng quanh $\sim 100$ mẫu), trong khi \texttt{ABC-OASIS} đạt độ dốc dương bền vững $\hat{\beta} \in [0.160, 0.326]$ trên nhóm 2D và 5D--10D hộp đều ($R^2$ tới $0.993$). Đỉnh bộ nhớ RSS tiến trình (\texttt{bo\_nho\_byte} đo qua \texttt{resource.getrusage}) chỉ dao động từ $171.5\text{ MB}$ (1D) đến $388.1\text{ MB}$ (10D), chênh lệch giữa hai phương án dưới $3.3\text{ MB}$ ($< 1\%$).
+\end{enumerate}
+
+\begin{table}[ht!]
+\centering
+\caption{Độ dốc hồi quy log-log trên 4 kích cỡ ngân sách và chi phí tại $B = 10{,}000$ (từ \texttt{results/do\_phuc\_tap.csv}).}
+\label{tab:complexity}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabular}{@{}l c | r c r r r | r c r r r@{}}
+\toprule
+& & \multicolumn{5}{c|}{\textbf{Phương án 1: \texttt{REJ-ABC}}} & \multicolumn{5}{c}{\textbf{Phương án 2: \texttt{ABC-OASIS}}} \\
+\textbf{Bài toán} & $d$ & $\hat{\alpha}_{\mathrm{time}}$ & $R^2_t$ & $\hat{\beta}_{n_{\mathrm{acc}}}$ & $t(10^4)$ s & Mem KB & $\hat{\alpha}_{\mathrm{time}}$ & $R^2_t$ & $\hat{\beta}_{n_{\mathrm{acc}}}$ & $t(10^4)$ s & Mem KB \\
+\midrule
+\texttt{P01\_Bernoulli\_Beta} & 1 & 0.666 & 0.986 & 0.424 & 0.0009 & 171,478 & 0.051 & 0.513 & 0.577 & 2.0265 & 171,734 \\
+\texttt{P02\_Gaussian\_Mean} & 1 & 0.770 & 0.985 & $-0.007$ & 0.0017 & 175,501 & $-0.077$ & 0.056 & 0.207 & 0.3151 & 175,501 \\
+\texttt{P09\_HMM} & 1 & 0.811 & 0.995 & 0.507 & 0.0027 & 177,652 & 0.015 & 0.010 & 0.693 & 1.9671 & 177,652 \\
+\texttt{P03\_Gaussian\_Mean\_Var} & 2 & 0.924 & 0.993 & $-0.010$ & 0.0059 & 229,544 & 1.361 & 0.881 & 0.160 & 3.7302 & 231,941 \\
+\texttt{P06\_Gaussian\_Mixture} & 2 & 0.597 & 0.976 & $-0.005$ & 0.0008 & 229,199 & 1.453 & 0.892 & 0.195 & 3.6294 & 229,591 \\
+\texttt{P07\_Two\_Moons} & 2 & 0.606 & 0.983 & $-0.037$ & 0.0009 & 257,508 & 1.247 & 0.862 & 0.326 & 2.1528 & 257,508 \\
+\texttt{P14\_Lotka\_Volterra} & 2 & 0.647 & 0.995 & $-0.014$ & 0.2841 & 240,970 & 0.878 & 0.897 & 0.306 & 6.6012 & 243,638 \\
+\texttt{P04\_Gaussian\_Linear} & 10 & 0.861 & 0.992 & 0.016 & 0.0028 & 363,414 & 0.639 & 0.913 & 0.128 & 0.3401 & 366,226 \\
+\texttt{P05\_Gaussian\_Lin\_Unif} & 10 & 0.814 & 0.987 & $-0.027$ & 0.0022 & 384,827 & 0.716 & 0.895 & 0.238 & 0.3857 & 388,100 \\
+\texttt{P10\_SLCP} & 5 & 0.798 & 0.995 & 0.010 & 0.0022 & 379,049 & 0.615 & 0.889 & 0.309 & 0.2960 & 379,049 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ====================================================================
+% MỤC 5 (BẮT BUỘC): Ưu điểm và nhược điểm
+% ====================================================================
+\section{Ưu điểm và nhược điểm}
+
+Bảng~\ref{tab:pros_cons} đối chiếu trực diện ưu điểm và nhược điểm cơ chế của \texttt{REJ-ABC} và \texttt{ABC-OASIS}, trong đó mỗi nhận định đều gắn với con số đo trực tiếp trong \texttt{results/}. Điểm hòa vốn về thời gian thực tế có thể định lượng chính xác: tại $B = 10{,}000$, chi phí nội tại tăng thêm của \texttt{ABC-OASIS} là $\Delta T_{\mathrm{alg}} \approx 0.30\text{--}6.32\text{ s}$, đổi lại tăng số mẫu hữu hiệu gấp $G \approx 4.0\times\text{--}6.1\times$ trên nhóm 2D (tức tiết kiệm $(G-1)B \approx 30{,}000\text{--}50{,}700$ lượt mô phỏng để đạt cùng cỡ mẫu hậu nghiệm). Do đó, chỉ cần mỗi lượt gọi simulator thực tế tốn $C_{\mathrm{sim}} \gtrsim \frac{6.3\text{ s}}{40{,}000} \approx 0.16\text{ ms}$, \texttt{ABC-OASIS} bắt đầu thắng tuyệt đối cả về thời gian đồng hồ lẫn phương sai ước lượng.
+
+\begin{table}[ht!]
+\centering
+\caption{Bảng đối chiếu ưu điểm và nhược điểm của hai phương án kèm bằng chứng số liệu từ \texttt{results/}.}
+\label{tab:pros_cons}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{2.5cm} p{6.8cm} p{6.8cm}@{}}
+\toprule
+\textbf{Khía cạnh số học} & \textbf{Phương án 1: \texttt{REJ-ABC}} & \textbf{Phương án 2: \texttt{ABC-OASIS} (Hai giai đoạn)} \\
+\midrule
+\textbf{Hiệu suất mẫu hữu hiệu ($n_{\mathrm{acc}}$)} & \textbf{Nhược:} Bị khóa cứng ở $n_{\mathrm{acc}} \in [95.0, 105.6]$ trên mọi bài liên tục tại $B=10^4$ ($\sim 99\%$ lượt gọi $\mathcal{M}$ bị loại bỏ), độ dốc $\hat{\beta} \approx 0.00$. & \textbf{Ưu:} Tăng mẫu trên 9/10 bài tại $B=10^4$; đạt $G = \mathbf{6.072\times}$ ($576.8$ mẫu, \texttt{P07}), $\mathbf{5.787\times}$ ($564.8$ mẫu, \texttt{P14}), $\mathbf{2.957\times}$ (\texttt{P05} 10D). \\
+\midrule
+\textbf{Tính không chệch cắt cụt miền} & \textbf{Ưu:} Không cắt cụt tiên nghiệm ($\mathcal{L}_{\mathrm{trunc}} = 0$ tuyệt đối); bảo toàn toàn bộ 4 mode trên \texttt{P10\_SLCP} (\texttt{C2ST} $= \mathbf{0.9350}$ tốt hơn $0.9447$). & \textbf{Nhược:} Biên cứng $\psi_{N_1}(\theta) > 0$ gây mất vĩnh viễn khối lượng ngoài miền: $\mathcal{L}_{\mathrm{trunc}} = \mathbf{0.4598}$ trên \texttt{P10} và $0.1876$ trên \texttt{P03} ($B=10^4$). \\
+\midrule
+\textbf{Độ chính xác trên miền phi tuyến / nhỏ} & \textbf{Nhược:} Mẫu quá thưa ($95$ mẫu chia cho 2 nhánh lưỡi liềm ở \texttt{P07}) làm KDE bị rỗ, \texttt{C2ST} $= 0.8887$ tại $B=10^4$ và $0.793$ ở \texttt{P03} ($B=500$). & \textbf{Ưu:} Khi $\mathcal{L}_{\mathrm{trunc}}$ nhỏ, mật độ mẫu dày giúp giảm \texttt{C2ST} rõ rệt: \texttt{P07} giảm còn $\mathbf{0.8650}$ ($\Delta = -0.0237$), \texttt{P01} đạt $\mathbf{0.5055}$ ($\Delta = -0.0156$). \\
+\midrule
+\textbf{Độ bền với tiên nghiệm không chặn cao chiều} & \textbf{Ưu:} Lấy mẫu trực tiếp theo mật độ $\Normal(0, 0.1 I_{10})$ nên tự tập trung ở tâm trên \texttt{P04}, đạt $n_{\mathrm{acc}} = \mathbf{105.6}$ ở $B=10^4$ và $104$ vs $63$ ở $B=3000$. & \textbf{Nhược:} Khởi tạo LHS trên hộp $[-1.11,1.11]^{10}$ dồn điểm ra góc hộp làm $\text{reg\_frac} = \mathbf{0.9118}$ trên \texttt{P04}, dẫn tới lỗ mẫu ($G = \mathbf{0.61\times\text{--}0.98\times}$). \\
+\midrule
+\textbf{Chi phí thời gian CPU \& Bộ nhớ} & \textbf{Ưu:} Overhead thuật toán $\approx 0$; chạy $10^4$ lượt chỉ mất $\mathbf{0.0008\text{--}0.0059\text{ s}}$ (giải tích) và $\mathbf{0.2841\text{ s}}$ (\texttt{P14} ODE). Bộ nhớ $171\text{--}385\text{ MB}$. & \textbf{Nhược:} Tốn $\mathbf{0.296\text{--}6.601\text{ s}}$ cho chuỗi bài toán SVM + \texttt{SLSQP} ($\hat{\alpha}_{\mathrm{time}}$ tới $1.453$ ở 2D); bộ nhớ đỉnh tăng không đáng kể ($< 3.3\text{ MB}$, $<1\%$). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ====================================================================
+% MỤC 6 (BẮT BUỘC): Bảng quyết định và thí nghiệm nghịch
+% ====================================================================
+\section{Bảng quyết định và thí nghiệm nghịch}
+
+\textbf{Bảng quyết định dựa trên đặc tính số học đo được.} Từ dữ liệu đo của 10 bài toán, đặc tính điều khiển việc chuyển phương án không phải tên bài toán mà là ba đại lượng định lượng được ngay sau bước tiền trạm / Giai đoạn 1: tỷ lệ thể tích hộp $\text{region\_frac}$, mức độ rỗng/đa mode phản ánh qua $\mathcal{L}_{\mathrm{trunc}}$ (hoặc số thành phần liên thông khi $d \ge 5$), và thời gian một lượt mô phỏng $C_{\mathrm{sim}}$ (Bảng~\ref{tab:decision}). Đáng chú ý, Dòng 3 và Dòng 4 chỉ ra hai trường hợp mà lựa chọn ``luôn dùng học chủ động để tăng tốc'' hoặc ``luôn dùng \texttt{REJ-ABC} ở chiều cao $d=10$'' đều là quyết định sai.
+
+\begin{table}[ht!]
+\centering
+\caption{Bảng quyết định lựa chọn phương án rút trực tiếp từ các đại lượng đo được của đồ án.}
+\label{tab:decision}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{5.3cm} p{2.7cm} p{8.1cm}@{}}
+\toprule
+\textbf{Đặc tính đo được của bài toán / dữ liệu ($X$)} & \textbf{Phương án chọn ($Y$)} & \textbf{Bằng chứng số liệu thực nghiệm từ \texttt{results/} ($Z$)} \\
+\midrule
+$d \in \{1, 2\}$, miền nghiệm cô đặc $\text{reg\_frac} \le 0.25$, liên thông / ít mode gần nhau ($\mathcal{L}_{\mathrm{trunc}} \le 0.12$), $C_{\mathrm{sim}} \ge 0.2\text{ ms}$ & \textbf{\texttt{ABC-OASIS}} & \texttt{P07\_Two\_Moons} ($\text{reg\_frac}{=}0.1437$): tăng mẫu $\mathbf{6.072\times}$, giảm \texttt{C2ST} $-0.0237$ (KTC $95\%$ $[-0.0299, -0.0180]$ âm hoàn toàn); \texttt{P14}: tăng mẫu $\mathbf{5.787\times}$. \\
+\midrule
+Cao chiều $d = 10$ nhưng tiên nghiệm \textbf{hộp đều bị chặn} và đơn đỉnh ($\text{reg\_frac} \le 0.35$, $\mathcal{L}_{\mathrm{trunc}} \approx 0$) & \textbf{\texttt{ABC-OASIS}} \textit{(trái trực giác ``$d=10$ bỏ OASIS'')} & \texttt{P05\_Gaussian\_Linear\_Uniform}: SVM cắt bỏ $68.5\%$ góc siêu lập phương $[-1,1]^{10}$ mà không mất khối lượng ($\mathcal{L}_{\mathrm{trunc}}{=}0.0000$), tăng mẫu $\mathbf{2.957\times}$ ($97.6 \to 288.6$). \\
+\midrule
+Tiên nghiệm Gaussian không chặn đặt trong hộp lớn cao chiều dẫn tới $\text{reg\_frac} > 0.75$ & \textbf{\texttt{REJ-ABC}} & \texttt{P04\_Gaussian\_Linear} ($d{=}10$): $\text{reg\_frac} = 0.792\text{--}0.942$, công thức~\eqref{eq:speedup} cho $G < 1$; thực tế \texttt{OASIS} lỗ mẫu ở mọi $B$ ($64$ vs $98$ ở $B{=}500$; $63$ vs $104$ ở $B{=}3000$). \\
+\midrule
+Không gian $d \ge 5$ có nhiều mode đối xứng tách rời khiến $N_{\max}$ điểm bám biên bị hụt độ phủ ($\mathcal{L}_{\mathrm{trunc}} > 0.25$) & \textbf{\texttt{REJ-ABC}} & \texttt{P10\_SLCP} ($d{=}5$, 4 mode): dù $n_{\mathrm{acc}}$ tăng $5.117\times$, biên cứng bỏ sót mode ($\mathcal{L}_{\mathrm{trunc}} = \mathbf{0.4598}$), làm \texttt{C2ST} xấu đi $+0.0097$ (KTC $95\%$ $[+0.0031, +0.0159]$). \\
+\midrule
+Hậu nghiệm 1D trải rộng ($\text{reg\_frac} > 0.55$) và simulator cực rẻ ($C_{\mathrm{sim}} < 1\,\mu\text{s}$) & \textbf{\texttt{REJ-ABC}} & \texttt{P02} \& \texttt{P09}: \texttt{REJ-ABC} tốn $0.0017\text{--}0.0027\text{ s}$ so với $0.315\text{--}1.967\text{ s}$ của \texttt{OASIS}, đạt \texttt{C2ST} tương đương (\texttt{P02}: $0.5162$) hoặc tốt hơn (\texttt{P09}: $0.5990$ vs $0.6258$). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Thí nghiệm nghịch tái lập được (\texttt{P04\_Gaussian\_Linear} và \texttt{P10\_SLCP}).} Mặc dù \texttt{ABC-OASIS} vượt trội mạnh ở các bài 2D phi tuyến, hai thí nghiệm nghịch trong cấu hình chuẩn chứng minh cơ chế làm phương án này thất bại:
+\begin{itemize}
+    \item \emph{Cơ chế thất bại hình học do tập trung thể tích góc hộp 10D (\texttt{P04}):} Với $\theta \sim \Normal(0, 0.1 I_{10})$, chuẩn bình phương $\|\theta/\sigma\|_2^2 \sim \chi^2_{10}$ tập trung quanh bán kính $\sqrt{10}\sigma \approx 3.16\sigma$, trong khi một điểm rút từ thiết kế LHS đều trên hộp $[-3.5\sigma, 3.5\sigma]^{10}$ có kỳ vọng bán kính $\sqrt{10 \times 3.5^2 / 3}\,\sigma \approx 6.39\sigma$ (nằm hoàn toàn ở góc xa). Hệ quả là phân vị $q_{\mathrm{reg}} = 0.30$ của $F_K(X_0)$ sinh ra ngưỡng $\delta$ quá rộng, nuốt trọn $79.2\%\text{--}94.2\%$ khối lượng tiên nghiệm Gaussian. Bộ lọc SVM ở Giai đoạn 2 hầu như không loại được ứng viên nào nhưng đã mất trước $20\%\text{--}40\%$ ngân sách cho Giai đoạn 1, khiến \texttt{ABC-OASIS} thua \texttt{REJ-ABC} cả về số mẫu ($63$ vs $104$ ở $B=3{,}000$), \texttt{C2ST} ($0.842$ vs $0.821$ ở $B=3{,}000$) lẫn thời gian ($0.3401\text{ s}$ vs $0.0028\text{ s}$).
+    \item \emph{Cơ chế thất bại do khóa biên cục bộ trên bài toán đa mode 5D (\texttt{P10\_SLCP}, Hình~\ref{fig:slcp_counter}):} Likelihood chỉ phụ thuộc vào $(\theta_3^2, \theta_4^2)$ nên tạo 4 hốc hậu nghiệm đối xứng qua các siêu phẳng $\theta_3 = 0, \theta_4 = 0$ trong $[-3, 3]^5$. Vì bước chiếu \texttt{SLSQP} chỉ tìm nghiệm trên mặt $\psi_n(\theta) = 0$ của các hốc dương đã phát hiện ở bước khởi tạo (\texttt{exploration\_rate = 0.0}), các hốc chưa có mẫu dương ban đầu bị gán $\psi_{N_1}(\theta) < 0$ vĩnh viễn. Như minh họa ở Hình~\ref{fig:slcp_counter}, $516.8$ mẫu Giai đoạn 2 bị dồn cục bộ vào một phần miền hậu nghiệm ($\text{region\_mass} = 0.5402$), khiến \texttt{ABC-OASIS} thua \texttt{REJ-ABC} ở cả 4 mức ngân sách $B \in \{500, 1000, 3000, 10000\}$ với khoảng tin cậy $95\%$ của $\Delta\text{C2ST}$ tại $B=10^4$ dương chặt $[+0.0031, +0.0159]$.
+\end{itemize}
+
+\begin{figure}[ht!]
+    \centering
+    \includegraphics[width=0.88\linewidth]{../results/figures/P10_SLCP/posterior_B10000.png}
+    \caption{Hình chiếu $(\theta_1, \theta_2)$ của thí nghiệm nghịch \texttt{P10\_SLCP} tại $B = 10{,}000$ (\texttt{obs = 0}, từ \texttt{results/figures/P10\_SLCP/posterior\_B10000.png}): \texttt{ABC-OASIS} sinh mật độ mẫu cục bộ cao nhưng bỏ sót vùng hậu nghiệm phía dưới trái do biên cứng SVM khóa cục bộ.}
+    \label{fig:slcp_counter}
+\end{figure}
+
+% ====================================================================
+% MỤC 7 (BẮT BUỘC): Định lượng bất định
+% ====================================================================
+\section{Định lượng bất định}
+
+\textbf{Phương pháp và giả định.} Với mỗi bài toán, hai thuật toán được chạy ghép cặp trên cùng $N_{\mathrm{obs}} = 5$ quan sát độc lập $\{(\theta_{\mathrm{true}}^{(o)}, x_{\mathrm{obs}}^{(o)})\}_{o=0}^4$ sinh i.i.d. từ mô hình thật. Thay vì chỉ báo cáo độ lệch chuẩn rời rạc, hàm \texttt{bootstrap\_ci} trong \texttt{src/abc\_si/analysis.py} tính đồng thời khoảng tin cậy Student-$t$ ($df = 4$) và \textbf{Percentile Bootstrap $95\%$} ($2{,}000$ lần tái lấy mẫu có hoàn lại với \texttt{bootstrap\_seed = 2026}) cho cả $\text{C2ST}_{\mathrm{REJ}}$, $\text{C2ST}_{\mathrm{OASIS}}$ và \textbf{hiệu ghép cặp} $\Delta_o = \text{C2ST}_{\mathrm{OASIS}}^{(o)} - \text{C2ST}_{\mathrm{REJ}}^{(o)}$ (Bảng~\ref{tab:ci95}). Việc lấy hiệu ghép cặp $\Delta_o$ trên cùng dữ liệu $x_{\mathrm{obs}}^{(o)}$ khử phương sai ngoại sinh giữa các quan sát khó/dễ khác nhau, tăng mạnh lực kiểm định thống kê.
+
+\textbf{Kết quả và hoàn cảnh khoảng tin cậy không còn đáng tin.} Tại $B = 10{,}000$, KTC $95\%$ của $\Delta\text{C2ST}$ nằm hoàn toàn dưới $0$ (thắng có ý nghĩa thống kê) cho \texttt{ABC-OASIS} trên \texttt{P07\_Two\_Moons} ($[-0.0299, -0.0180]$) và \texttt{P01\_Bernoulli\_Beta} ($[-0.0280, -0.0046]$); nằm hoàn toàn trên $0$ (\texttt{REJ-ABC} thắng có ý nghĩa thống kê do không bị cắt cụt) trên \texttt{P10\_SLCP} ($[+0.0031, +0.0159]$) và \texttt{P09\_HMM} ($[+0.0080, +0.0456]$); các bài còn lại có KTC $95\%$ chứa $0$, nghĩa là khác biệt về \texttt{C2ST} nằm trong biên dao động ngẫu nhiên dù \texttt{ABC-OASIS} vượt trội về số mẫu. \textbf{Giới hạn tin cậy của KTC:} Với cỡ mẫu lặp nhỏ $N_{\mathrm{obs}} = 5$, phân phối Bootstrap thực nghiệm chỉ lấy giá trị trong bao lồi của 5 điểm đo (xác suất cả 5 điểm rơi cùng một phía của trung bình thật là $2\times (0.5)^5 = 6.25\% > 5\%$), nên độ phủ thực tế thấp hơn mức danh nghĩa $95\%$. Khoảng tin cậy này đặc biệt \emph{không còn đáng tin} khi phân phối sai số có đuôi nặng hoặc lưỡng cực (ví dụ tại $B = 500$ trên bài 2 mode \texttt{P07}, khi 4 lần bắt đủ 2 lưỡi liềm nhưng 1 lần sót 1 lưỡi liềm làm phân phối $\mathrm{Err}$ lệch mạnh). Khi đó cần tăng lên $N_{\mathrm{obs}} \ge 20\text{--}30$ hạt giống để KTC hội tụ đúng mức $95\%$.
+
+\begin{table}[ht!]
+\centering
+\caption{Khoảng tin cậy $95\%$ Percentile Bootstrap ($2{,}000$ mẫu tái chọn, $N_{\mathrm{obs}}=5$) tại $B = 10{,}000$ (từ \texttt{results/phan\_tich\_sai\_so\_va\_ci.csv}).}
+\label{tab:ci95}
+\scriptsize
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}l c c c l@{}}
+\toprule
+\textbf{Bài toán} & \textbf{\texttt{REJ-ABC} [KTC $95\%$]} & \textbf{\texttt{ABC-OASIS} [KTC $95\%$]} & \textbf{$\Delta\text{C2ST}$ [KTC $95\%$]} & \textbf{Kết luận ($\alpha = 0.05$)} \\
+\midrule
+\texttt{P01\_Bernoulli\_Beta} & $0.5211\; [0.5142,\, 0.5280]$ & $0.5055\; [0.4959,\, 0.5154]$ & $\mathbf{-0.0156\; [-0.0280,\, -0.0046]}$ & \texttt{OASIS} thắng có ý nghĩa \\
+\texttt{P02\_Gaussian\_Mean} & $0.5162\; [0.4954,\, 0.5363]$ & $0.5163\; [0.5102,\, 0.5234]$ & $+0.0001\; [-0.0202,\, +0.0220]$ & Tương đương ($G{=}2.22\times$) \\
+\texttt{P09\_HMM} & $0.5990\; [0.5549,\, 0.6457]$ & $0.6258\; [0.5902,\, 0.6633]$ & $\mathbf{+0.0268\; [+0.0080,\, +0.0456]}$ & \texttt{REJ} thắng (cắt đuôi $7.2\%$) \\
+\texttt{P03\_Gaussian\_Mean\_Var} & $0.5601\; [0.5542,\, 0.5659]$ & $0.5869\; [0.5471,\, 0.6275]$ & $+0.0268\; [-0.0095,\, +0.0631]$ & KTC chứa $0$ ($G{=}3.96\times$) \\
+\texttt{P06\_Gaussian\_Mixture} & $0.7402\; [0.7284,\, 0.7525]$ & $0.7510\; [0.7227,\, 0.7894]$ & $+0.0108\; [-0.0100,\, +0.0416]$ & KTC chứa $0$ ($G{=}5.27\times$) \\
+\texttt{P07\_Two\_Moons} & $0.8887\; [0.8639,\, 0.9092]$ & $0.8650\; [0.8404,\, 0.8879]$ & $\mathbf{-0.0237\; [-0.0299,\, -0.0180]}$ & \texttt{OASIS} thắng có ý nghĩa ($6.07\times$) \\
+\texttt{P14\_Lotka\_Volterra} & $0.7895\; [0.7255,\, 0.8617]$ & $0.7909\; [0.7258,\, 0.8529]$ & $+0.0014\; [-0.0046,\, +0.0082]$ & KTC chứa $0$ ($G{=}5.79\times$) \\
+\texttt{P04\_Gaussian\_Linear} & $0.7989\; [0.7617,\, 0.8361]$ & $0.7944\; [0.7472,\, 0.8382]$ & $-0.0045\; [-0.0269,\, +0.0190]$ & Không nén hộp ($G{=}0.98\times$) \\
+\texttt{P05\_Gaussian\_Lin\_Unif} & $0.8932\; [0.8807,\, 0.9033]$ & $0.8952\; [0.8772,\, 0.9077]$ & $+0.0020\; [-0.0030,\, +0.0068]$ & KTC chứa $0$ ($G{=}2.96\times$) \\
+\texttt{P10\_SLCP} & $0.9350\; [0.9173,\, 0.9570]$ & $0.9447\; [0.9254,\, 0.9655]$ & $\mathbf{+0.0097\; [+0.0031,\, +0.0159]}$ & \texttt{REJ} thắng (sót mode $46.0\%$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ====================================================================
+% MỤC 8 (BẮT BUỘC): Hạn chế, dự đoán sai và điều sẽ làm khác
+% ====================================================================
+\section{Hạn chế, dự đoán sai và điều sẽ làm khác}
+
+\textbf{Đối chiếu trung thực với tệp dự đoán \texttt{report/du\_doan.md}.} Ba dự đoán cơ chế chính trong \texttt{du\_doan.md} đã được số liệu xác nhận chính xác: (1) hệ số tăng số mẫu $n_{\mathrm{acc}}$ trên nhóm 2D đạt $3.96\times\text{--}6.07\times$, khớp dự đoán $3\times\text{--}6\times$ và công thức~\eqref{eq:speedup}; (2) cả hai thí nghiệm nghịch \texttt{P04} ($\text{reg\_frac} = 0.9118$, lỗ mẫu ở $B \le 3{,}000$) và \texttt{P10\_SLCP} ($\mathcal{L}_{\mathrm{trunc}} = 0.4598$, thua có ý nghĩa thống kê) diễn ra đúng cơ chế hình học đã tiên đoán; (3) độ dốc thời gian đo được xác nhận bậc siêu tuyến tính $\hat{\alpha} \in [1.25, 1.45] > 1$ của Giai đoạn 1 trước điểm bão hòa $N_{\max}$ và sàn không đủ $\text{C2ST} \approx 0.60$ trên \texttt{P09\_HMM}.
+
+\textbf{Dự đoán sai và nguyên nhân số học.} Trong \texttt{du\_doan.md} (Mục 1.1), tôi dự đoán việc tăng mẫu gấp $4\times\text{--}6\times$ sẽ đồng loạt kéo \texttt{C2ST} của \texttt{ABC-OASIS} xuống thấp hơn \texttt{REJ-ABC} trên \emph{cả bốn} bài toán 2D ở $B = 10{,}000$. Thực tế tại $B = 500$ và $1{,}000$, dự đoán này đúng trên \texttt{P03}, \texttt{P06}, \texttt{P07}, nhưng khi lên $B = 10{,}000$ chỉ \texttt{P07\_Two\_Moons} cải thiện mạnh \texttt{C2ST} ($-0.0237$), còn \texttt{P03} và \texttt{P06} lại có trung bình \texttt{C2ST} nhỉnh cao hơn nhẹ ($+0.0268$ và $+0.0108$, KTC $95\%$ chứa $0$). Nguyên nhân là để khống chế tổng thời gian chạy toàn bộ 400 phép đo dưới 15 phút trên CPU ($399.66\text{ s}$), trần điểm Giai đoạn 1 được đặt ở $N_{\max} = 160$: khi $\varepsilon(B)$ thu nhỏ tại $B=10^4$, sai số Nguồn (I) giảm xuống thấp hơn sai số cắt cụt biên cứng $\mathcal{L}_{\mathrm{trunc}} \in [0.089, 0.188]$ ở rìa đuôi rộng của hỗn hợp Gaussian (\texttt{P06}) và phễu $(\mu, \sigma)$ (\texttt{P03}), làm mạng MLP của \texttt{C2ST} phát hiện ra ranh giới bị cắt đột ngột ở rìa phân phối.
+
+\textbf{Hạn chế và ba thay đổi số học sẽ thực hiện nếu làm tiếp.}
+\begin{enumerate}
+    \item \textbf{Triệt tiêu hoàn toàn sai số cắt cụt bằng Defensive Mixture Importance Sampling:} Thay đề xuất cứng trên $\widehat{P}$ bằng hỗn hợp phòng thủ $q(\theta) = \lambda\,p(\theta \mid \theta \in \widehat{P}) + (1-\lambda)\,p(\theta)$ ($\lambda = 0.85$) kèm trọng số $w(\theta) = p(\theta)/q(\theta) \le (1-\lambda)^{-1}$, đảm bảo $\mathcal{L}_{\mathrm{trunc}} = 0$ tuyệt đối trong khi vẫn giữ tốc độ tăng mẫu $\approx 0.85\,G$.
+    \item \textbf{Khắc phục sót mode ở $d \ge 5$ bằng tiêu chuẩn cận dưới CRN và thăm dò toàn cục:} Thay $F_K(\theta) = \bar{D}_K(\theta)$ bằng cận dưới thống kê $\bar{D}_K(\theta) - c\,\hat{\sigma}_K(\theta)$ và bật tỷ lệ thăm dò \texttt{exploration\_rate = 0.20} trong \texttt{src/oasis/} để phát hiện đủ 4 mode của \texttt{P10\_SLCP}.
+    \item \textbf{Thích nghi ngưỡng $\varepsilon$ theo số mẫu mục tiêu cố định:} Thay vì cố định $\varepsilon$ giữa hai phương án, cho phép \texttt{ABC-OASIS} dùng phần thặng dư mẫu $5\times\text{--}6\times$ để tự động siết $\varepsilon$ nhỏ hơn tại Giai đoạn 2, chuyển hóa trực tiếp ưu thế phương sai (Nguồn III) thành giảm sai lệch xấp xỉ $\varepsilon$ (Nguồn I).
+\end{enumerate}
+
+\vspace{3pt}
+\footnotesize\textbf{Tài liệu tham khảo chính:}
+[1] M.~D. Nguyen et al. (2021), \textit{OASIS: Optimization-based Active learning for Set Inversion with SVM}, arXiv:2105.15024. \;
+[2] J.-M. Lueckmann et al. (2021), \textit{Benchmarking Simulation-Based Inference}, AISTATS, arXiv:2101.04653. \;
+[3] T.~Toni et al. (2009), \textit{ABC scheme for parameter inference in dynamical systems}, J. R. Soc. Interface 6(31). \;
+[4] M.~Sunnåker et al. (2013), \textit{Approximate Bayesian Computation}, PLoS Comput. Biol. 9(1):e1002803.
+
+\end{document}

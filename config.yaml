@@ -1,0 +1,40 @@
+# Cấu hình trung tâm cho đồ án: So sánh hiệu năng ABC_Rejection và ABC_OASIS
+# Mọi tham số thực nghiệm và hạt giống ngẫu nhiên đều đặt tại đây (không chôn cứng trong mã).
+
+project:
+  title: "So sánh hiệu năng giữa ABC_Rejection và ABC_OASIS"
+  group_id: "NhomX"          # Đổi thành số nhóm thực tế khi nộp (vd: Nhom05)
+  seed: 2026                 # Hạt giống ngẫu nhiên chính (đảm bảo tính xác định)
+
+experiment:
+  # 4 kích cỡ ngân sách mô phỏng B (đủ >= 4 kích cỡ để ước lượng bậc độ phức tạp hồi quy log-log)
+  budgets: [500, 1000, 3000, 10000]
+  main_budget: 10000         # Ngân sách chính dùng cho bảng tổng hợp và đồ thị kết quả chính
+  n_obs: 5                   # Số quan sát độc lập mỗi bài toán (để ước lượng khoảng tin cậy 95%)
+  n_pilot: 50000             # Số mẫu tiền trạm ước lượng MAD và phân vị ngưỡng epsilon
+  n_ref: 1000                # Số mẫu hậu nghiệm thực dùng để tính C2ST
+  n_target_accept: 100       # Quy tắc benchmark: eps = phân vị (n_target_accept / B)
+  problems: ["P01", "P02", "P09", "P03", "P06", "P07", "P14", "P04", "P05", "P10"]
+  counter_examples: ["P04", "P10"]  # Thí nghiệm nghịch nơi ABC-OASIS thua REJ-ABC
+
+oasis:
+  n_crn: 8                   # Số vector nhiễu dùng chung (CRN) cho hàm tiền định F_K(theta)
+  stage1_fraction: 0.4       # Tỷ lệ tối đa ngân sách B dành cho Giai đoạn 1 (học miền SVM)
+  max_total_1d: 25           # Giới hạn điểm học chủ động ở 1D (biên 1D chỉ gồm 2 đầu mút)
+  max_total: 160             # Giới hạn điểm học chủ động ở d >= 2 (cân bằng tốc độ < 15 phút & độ phủ)
+  init_fraction: 0.4         # Tỷ lệ điểm khởi tạo thụ động LHS trong Giai đoạn 1
+  min_init: 10               # Số điểm khởi tạo tối thiểu
+  max_prior_draws: 1000000   # Giới hạn mẫu tiên nghiệm lọc qua SVM ở Giai đoạn 2
+  chunk: 50000               # Kích thước lô vector hóa khi lọc SVM ở Giai đoạn 2
+
+uncertainty:
+  confidence_level: 0.95     # Mức tin cậy cho khoảng tin cậy Bootstrap & Student-t
+  bootstrap_resamples: 2000  # Số lần tái lấy mẫu Bootstrap
+  bootstrap_seed: 2026       # Hạt giống cố định cho Bootstrap
+
+runtime:
+  jobs: 5                    # Số tiến trình song song chạy CPU (đảm bảo tổng thời gian < 15 phút)
+
+owners:
+  REJ-ABC: "Le_Hoai_Hau_24110158"
+  ABC-OASIS: "Le_Hoai_Hau_24110158"
